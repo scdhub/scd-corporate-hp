@@ -1,0 +1,2 @@
+# scd-corporate-hp
+SCDのリニューアルHP
