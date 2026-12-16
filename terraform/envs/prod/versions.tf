@@ -1,0 +1,28 @@
+terraform {
+  required_version = ">= 1.10.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+
+  # 値は backend.hcl で渡す（terraform init -backend-config=backend.hcl）
+  backend "s3" {}
+}
+
+provider "aws" {
+  region = var.aws_region
+
+  # 指定したアカウント以外の認証情報では実行できないようにする（既存環境への誤適用防止）
+  allowed_account_ids = [var.aws_account_id]
+
+  default_tags {
+    tags = {
+      Project     = var.project
+      Environment = var.environment
+      ManagedBy   = "Terraform"
+    }
+  }
+}

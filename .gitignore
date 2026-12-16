@@ -1,0 +1,26 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+tfplan
+# 個人ごと・機密を含む変数ファイル（コミットしない）
+*.local.tfvars
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# バックエンド設定（アカウント固有値を含むため example のみコミット）
+backend.hcl
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node
+node_modules/
+dist/
