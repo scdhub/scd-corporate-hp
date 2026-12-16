@@ -31,6 +31,17 @@ variable "price_class" {
   }
 }
 
+variable "cache_policy_id" {
+  description = <<-EOT
+    既定のキャッシュ動作に使うキャッシュポリシーの ID。
+    既定値は AWS マネージドポリシー「CachingOptimized」の ID（全アカウント共通の固定値）。
+    名前で検索すると cloudfront:ListCachePolicies 権限が必要になるため、ID を直接指定している。
+    https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-cache-policies.html
+  EOT
+  type        = string
+  default     = "658327ea-f89d-4fab-a63d-7e88639e58f6"
+}
+
 variable "default_root_object" {
   description = "ルート（/）へのアクセス時に返すオブジェクト"
   type        = string

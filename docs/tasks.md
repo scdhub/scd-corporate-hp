@@ -10,6 +10,7 @@
 - [x] アカウント ID を環境変数 `TF_VAR_aws_account_id` で渡す形にする
 - [x] HP 専用アカウントの SSO プロファイル `scd-corporate-hp` を作る
 - [x] ここまでの作業をコミットする
+- [x] リモートのリポジトリ（scdhub/scd-corporate-hp）は PUBLIC。Private にできる数に上限があるため、公開のまま進めることになった（2026-12-16）。アカウント ID・認証情報・社内資料（仕様書 docx）はコミットしない
 - [ ] 上書きで消えた AWS CLI プロファイル `omnilogex-non-prod` を作り直す（他案件用）
 
 ## 1. tfstate 用バケット
@@ -17,14 +18,22 @@
 - [x] 上長に tfstate 用バケットの権限を依頼する（依頼1）
 - [x] bootstrap を apply して `scd-hp-tfstate-<ID>` を作る
 - [x] 上長にロックファイルの key を返信する
-- [ ] ⏳ 上長がロックファイル（`*.tflock`）の削除権限を付与する
+- [x] 上長がロックファイル（`*.tflock`）の削除権限を付与する（prod / bootstrap / stg の3つ）
 - [ ] bootstrap の状態ファイルの置き場所を決める（PC のまま / S3 に移す）
 
 ## 2. HP 配信基盤（S3 + CloudFront + OAC）
 
-- [ ] `envs/prod/backend.hcl` を作り、`terraform init` する
-- [ ] `terraform plan` を実行し、内容をレビューしていただく
+- [x] `envs/prod/backend.hcl` を作り、`terraform init` する
+- [x] ロックファイルの作成から削除までエラーなく完了することを確認する（上長に報告済みか要確認）
+- [x] キャッシュポリシーを名前で探すのをやめ、ID を直接指定する（`cloudfront:ListCachePolicies` 権限が不要になる）
+- [x] `terraform plan` を実行し、内容をレビューしていただく（11件作成）
 - [ ] `terraform apply` で HP 用バケット `scd-hp-web-<ID>` と CloudFront を作る
+  - [x] 1回目: 11件中6件を作成（バケット、パブリックアクセスのブロック、所有者の強制、暗号化、バージョニング、OAC）
+  - [x] 上長が不足権限を追加する（[01b-web-hosting-additional-policy.json](iam/01b-web-hosting-additional-policy.json)。ライフサイクル、CloudFront Functions、レスポンスヘッダーポリシーで拒否された）
+  - [x] 2回目の plan: 5件作成・変更0・削除0
+  - [ ] ⏳ 上長がコード（PR）と plan の詳細を確認する（[確認資料](review/2026-12-16-prod-static-site-apply.md)。確認点: S3 の読み取り許可がこのディストリビューションに限られること、30日で消えるのが旧バージョンだけであること）
+  - [ ] 2回目の apply: 残り5件
+  - [ ] apply 後、バケットポリシーの SourceArn が作成したディストリビューションの ARN と一致することを確認して上長に報告する（ライフサイクル、Functions、セキュリティヘッダー、ディストリビューション、バケットポリシー）
 - [ ] 仮ページをアップロードして動作確認する
   - [ ] `https://xxxx.cloudfront.net/` でページが表示される
   - [ ] HTTP でアクセスすると HTTPS に転送される
@@ -32,10 +41,14 @@
   - [ ] S3 に直接アクセスすると拒否される
   - [ ] セキュリティヘッダー（HSTS など）が付いている
 - [ ] CloudFront の権限が足りなければ、上長に追加を依頼する
+- [ ] ⏳ 上長が既存の CloudFront 権限の範囲を確認する
+- [ ] ⏳ 上長がアカウント全体の S3 パブリックアクセスのブロックについて回答する
 
 ## 3. お問い合わせフォーム（API Gateway + Lambda + SES）
 
 - [ ] 仕様を決める（下の「未決事項」の 1〜4）
+  - 入力項目は仮の HP のフォームに合わせる: 種類（6択）／会社名・団体名（任意、100文字）／お名前（50文字）／フリガナ／電話（10〜11桁）／メール（確認用あり）／内容（2,000文字）／同意。FAX は無し
+- [ ] 仮の HP の「送信」ボタン（今は完了画面を出すだけ）を API につなぐ
 - [ ] Lambda のメール送信プログラムを作る（入力チェック、スパム対策、メール本文）
 - [ ] 手元でテストする
 - [ ] Terraform モジュール `contact-form` を作る
@@ -59,8 +72,14 @@
 
 ## 5. リニューアル版 HP の配置
 
-- [ ] HP の中身を誰がどう作るか決める（未決事項 6）
-- [ ] 旧 URL（例: `/topics/page10710.html`）から新 URL への転送の一覧を作る
+- [x] 仮の HP（1ファイル版 index.html）と仕様書（SCD-HP-renewal-plan.docx）を受け取る（2026-12-16）
+  - 全ページが1ファイル。ページの切り替えは `#/recruit` などのハッシュ。今の CloudFront Function のままで動く
+  - 仕様書は、公開時にページごとのファイルに分けた版（index.html / recruit.html / contact.html / images/）をすすめている
+  - 外部から読み込んでいるのは Google Fonts だけ
+- [x] 受け取ったファイルを配置する（index.html → site/index.html、仕様書 → docs/SCD-HP-renewal-plan.docx。仕様書は公開リポジトリのためコミットしない）
+- [x] 作成中の HP を cloudfront.net で公開してよいか決める → 仮の HP なので公開してよい（2026-12-16）
+- [ ] 公開版を1ファイル版にするか、分割版にするか確認する
+- [ ] 旧 URL から新 URL への転送の一覧を作る（案: /company/* → /#company、/service/* → /#services、/recruit/* → /#/recruit、/partner/* → /#join、/contact/* → /#/contact、/privacy/ → /#/privacy、/security/ → /#/security、/topics/* は未決事項 10 しだい）
 - [ ] 転送を CloudFront Functions（または KeyValueStore）に組み込む
 - [ ] HP を S3 にアップロードしてキャッシュを削除する手順を整える（手動のスクリプトか、CI での自動化か）
 - [ ] 本番相当の内容で動作確認する
@@ -93,7 +112,8 @@
 | 3 | スパム対策に Cloudflare Turnstile（無料）を使ってよいか | 3 |
 | 4 | 送信元アドレス（例: `noreply@scd.co.jp`） | 3 |
 | 5 | アラームと料金アラートの通知先、料金アラートのしきい値（例: 月 $20） | 4 |
-| 6 | リニューアル版 HP の中身を誰が作るか、News & Topics を誰がどう更新するか | 5, 7 |
+| 6 | リニューアル版 HP の中身を誰が作るか、News & Topics を誰がどう更新するか。ページ構成と作り方（静的な複数ページ / 1ページ / SPA）。旧 URL からの転送と、CloudFront Function の処理内容がこれで決まる | 5, 7 |
 | 7 | ドメイン直下（scd.co.jp）へのアクセスを www に転送するか | 6 |
 | 8 | 検証環境（stg）を作るか、本番環境だけにするか | 2〜4 |
 | 9 | bootstrap の状態ファイルを PC に置いたままにするか、S3 に移すか | 1 |
+| 10 | お知らせの扱い。新 HP の NEWS は旧サイトの記事 URL（www.scd.co.jp/topics/...）を指しているため、www.scd.co.jp を新サイトに切り替えると 404 になる。お知らせを新サイトに載せるか、旧サイトを別のホスト名で残すか | 5, 6 |

@@ -137,10 +137,6 @@ resource "aws_cloudfront_function" "viewer_request" {
   code    = file("${path.module}/functions/viewer-request.js")
 }
 
-data "aws_cloudfront_cache_policy" "caching_optimized" {
-  name = "Managed-CachingOptimized"
-}
-
 resource "aws_cloudfront_response_headers_policy" "security" {
   name    = "${var.name_prefix}-security-headers"
   comment = "Security headers for ${var.name_prefix}"
@@ -190,7 +186,7 @@ resource "aws_cloudfront_distribution" "site" {
     allowed_methods            = ["GET", "HEAD"]
     cached_methods             = ["GET", "HEAD"]
     compress                   = true
-    cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
+    cache_policy_id            = var.cache_policy_id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
 
     function_association {
