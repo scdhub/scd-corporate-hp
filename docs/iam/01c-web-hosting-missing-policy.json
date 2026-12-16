@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WebBucketDeleteObjects",
+      "Effect": "Allow",
+      "Action": "s3:DeleteObject",
+      "Resource": "arn:aws:s3:::scd-hp-web-*/*"
+    },
+    {
+      "Sid": "CloudFrontDeleteFunctions",
+      "Effect": "Allow",
+      "Action": "cloudfront:DeleteFunction",
+      "Resource": "arn:aws:cloudfront::*:function/scd-hp-*"
+    }
+  ]
+}
