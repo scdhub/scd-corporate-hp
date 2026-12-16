@@ -174,6 +174,11 @@ resource "aws_cloudfront_distribution" "site" {
   http_version        = "http2and3"
   is_ipv6_enabled     = true
 
+  # ディストリビューションには名前の設定がなく、コンソールの「名前」欄には Name タグが表示される
+  tags = {
+    Name = "${var.name_prefix}-site"
+  }
+
   origin {
     origin_id                = "s3-site"
     domain_name              = aws_s3_bucket.site.bucket_regional_domain_name
