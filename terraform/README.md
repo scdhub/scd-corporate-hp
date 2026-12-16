@@ -68,7 +68,11 @@ terraform -chdir=terraform/envs/prod apply tfplan
 ```powershell
 $bucket = terraform -chdir=terraform/envs/prod output -raw site_bucket_name
 $distId = terraform -chdir=terraform/envs/prod output -raw site_distribution_id
-aws s3 sync site/ "s3://$bucket/" --delete
+aws s3 sync site/ "s3://$bucket/"
 aws cloudfront create-invalidation --distribution-id $distId --paths "/*"
 terraform -chdir=terraform/envs/prod output -raw site_url
 ```
+
+`--delete` は付けない。`--delete` を付けると、`site/` に無いファイルを S3 から削除しようとするが、
+現在の権限には HP 用バケットの `s3:DeleteObject` が含まれていないため `AccessDenied` になる場合がある。
+不要になったファイルの削除方法は、サイト更新手順の作成時に権限とあわせて決める。

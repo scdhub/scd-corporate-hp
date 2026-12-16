@@ -144,6 +144,26 @@ resource "aws_s3_bucket_lifecycle_configuration" "site" {
 +}
 ```
 
+## PR #1 のレビュー指摘への対応
+
+| 指摘 | 対応 |
+|---|---|
+| 1. CloudFront の転送先をサイト内に限定する | `functions/viewer-request.js` で、リダイレクトする URI を「`/` で始まる空でないセグメントの並びで、各セグメントが英数字・`. _ ~ -`・`%XX` だけ」のときに限定。`//evil.example` や `/\evil.example` などは転送せず S3 にそのまま渡す（存在しないため 404 ページ）。`Location` はこれまでどおりホスト名を含まない `/about/` の形。 |
+| 2. 仮ページ公開前に問い合わせフォームの送信を無効にする | `site/index.html` で「送信する」ボタンを `disabled` にし、送信完了画面へ進む処理を削除。入力画面の先頭と確認画面に「この仮サイトではお問い合わせを受け付けていません」の案内を表示。 |
+| 3. 初回の配置手順から `--delete` を外す | `terraform/README.md` の `aws s3 sync` から `--delete` を削除し、理由（HP 用バケットの `s3:DeleteObject` 権限がない）を追記。 |
+
+指摘1の変更で CloudFront Function のコードが変わったため、plan を取り直しました。結果は前回と同じく **作成 5 件 / 変更 0 件 / 削除 0 件** で、差分は CloudFront Function の `code` だけです。
+
+リダイレクト判定は、手元の Node.js で次の入力を確認済みです（apply 後に CloudFront 上でも確認します）。
+
+| リクエストの URI | 結果 |
+|---|---|
+| `/about` | 301 → `/about/` |
+| `/company/outline` | 301 → `/company/outline/` |
+| `/about/` | `/about/index.html` を取得 |
+| `/style.css` | そのまま取得 |
+| `//evil.example`、`//evil`、`/\evil`、`/a//evil`、`/https:` | 転送しない（そのまま S3 へ → 404） |
+
 ## plan 全文（terraform show tfplan）
 
 ```text
@@ -316,6 +336,16 @@ Terraform will perform the following actions:
             // - /about/      → /about/index.html を S3 から取得する
             // - /about       → /about/ へ 301 リダイレクト（相対パスのリンクが壊れないようにする）
             // - /style.css 等の拡張子付きのパスはそのまま
+            //
+            // リダイレクトはサイト内のパスとして安全な形のときだけ行う。
+            // 「//evil.example」や「/\evil.example」のような URI をそのまま Location に入れると、
+            // ブラウザが外部ホストへの転送と解釈するおそれがあるため（オープンリダイレクト対策）。
+            // 条件に合わない URI は転送せずにそのまま S3 へ渡す（存在しなければ 404 ページになる）。
+            
+            // 1 つ以上のセグメントからなり、各セグメントが空でなく、
+            // URL の非予約文字（英数字 . _ ~ -）か %XX だけでできているパス。
+            var SAFE_REDIRECT_PATH = /^(\/([A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})+)+$/;
+            
             function handler(event) {
               var request = event.request;
               var uri = request.uri;
@@ -326,7 +356,7 @@ Terraform will perform the following actions:
               }
             
               var lastSegment = uri.substring(uri.lastIndexOf('/') + 1);
-              if (lastSegment.indexOf('.') === -1) {
+              if (lastSegment.indexOf('.') === -1 && SAFE_REDIRECT_PATH.test(uri)) {
                 return {
                   statusCode: 301,
                   statusDescription: 'Moved Permanently',
