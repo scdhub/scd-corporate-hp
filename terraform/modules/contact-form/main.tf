@@ -135,6 +135,14 @@ resource "aws_apigatewayv2_route" "contact" {
   target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
 }
 
+# API のアクセスログ。どの段階で止まったか（API Gateway の応答と Lambda の応答）を後から調べるために使う。
+# API の前に CloudFront があり、API Gateway から見える IP アドレスは CloudFront のものになるため、IP アドレスは記録しない。
+# 名前は /aws/vendedlogs/ で始める（ログ配信のリソースポリシーの文字数の上限にかからないようにするための AWS の推奨）
+resource "aws_cloudwatch_log_group" "api_access" {
+  name              = "/aws/vendedlogs/${local.function_name}-api"
+  retention_in_days = var.log_retention_days
+}
+
 resource "aws_apigatewayv2_stage" "default" {
   api_id      = aws_apigatewayv2_api.this.id
   name        = "$default"
@@ -143,6 +151,20 @@ resource "aws_apigatewayv2_stage" "default" {
   default_route_settings {
     throttling_rate_limit  = var.throttle_rate_limit
     throttling_burst_limit = var.throttle_burst_limit
+  }
+
+  access_log_settings {
+    destination_arn = aws_cloudwatch_log_group.api_access.arn
+    format = jsonencode({
+      requestId          = "$context.requestId"
+      time               = "$context.requestTime"
+      routeKey           = "$context.routeKey"
+      status             = "$context.status"
+      integrationStatus  = "$context.integrationStatus"
+      integrationError   = "$context.integrationErrorMessage"
+      responseLatency    = "$context.responseLatency"
+      integrationLatency = "$context.integrationLatency"
+    })
   }
 }
 

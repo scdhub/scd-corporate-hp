@@ -24,6 +24,21 @@ output "log_group_name" {
   value       = aws_cloudwatch_log_group.lambda.name
 }
 
+output "api_id" {
+  description = "API Gateway の API の ID（アラームに使う）"
+  value       = aws_apigatewayv2_api.this.id
+}
+
+output "api_stage" {
+  description = "API Gateway のステージ名（アラームに使う）"
+  value       = aws_apigatewayv2_stage.default.name
+}
+
+output "api_access_log_group_name" {
+  description = "API Gateway のアクセスログのロググループ"
+  value       = aws_cloudwatch_log_group.api_access.name
+}
+
 output "ses_dkim_records" {
   description = "DNS に追加する DKIM 用の CNAME レコード"
   value = [
