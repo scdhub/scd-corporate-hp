@@ -16,24 +16,37 @@
 | ロググループ | `/aws/lambda/scd-hp-...` など |
 | SSM パラメータ | `/scd-hp/...` |
 
-## 依頼1（今すぐ必要）: tfstate 用バケット
+## これまでの依頼（付与済み）
 
-ファイル: [01-tfstate-policy.json](01-tfstate-policy.json)
+| ファイル | 内容 | 状況 |
+|---|---|---|
+| [01-tfstate-policy.json](01-tfstate-policy.json) | tfstate 用バケット | 付与済み |
+| [01b-web-hosting-additional-policy.json](01b-web-hosting-additional-policy.json) | HP 配信（ライフサイクル、CloudFront Functions、レスポンスヘッダーポリシー、ディストリビューション、アップロード） | 一部を除き付与済み（下の A） |
 
-Terraform の状態ファイル（tfstate）を保管するバケットを、Terraform で作成するための権限です。
-現在の権限では `s3:CreateBucket` が拒否され、構築に着手できない状態です。
+## 今回まとめてお願いしたいこと
 
-- 対象は `scd-hp-tfstate-*` のバケットとその中のファイルだけです
-- バケットの削除権限（`s3:DeleteBucket`）は含めていません
-- 作成時に、パブリックアクセスのブロック、暗号化、バージョニング、HTTPS 以外のアクセス拒否を設定します
+| | ファイル | 内容 | 作業 |
+|---|---|---|---|
+| A | [01c-web-hosting-missing-policy.json](01c-web-hosting-missing-policy.json) | 01b のうち、まだ付与されていない2つ | 許可セットに追加 |
+| B | [02a-contact-form-policy.json](02a-contact-form-policy.json) | お問い合わせフォーム（API Gateway + Lambda + SES）、SSL 証明書 | 許可セットに追加 |
+| C | [02b-monitoring-policy.json](02b-monitoring-policy.json) | ログ・監視・料金アラート | 許可セットに追加 |
+| D | [02-workload-permissions-boundary.json](02-workload-permissions-boundary.json) | Lambda 用ロールに付ける権限の境界 | IAM ポリシーとして一度だけ作成 |
 
-既存の S3 権限に統合していただく形でも構いません。
+B と C は、カスタマー管理ポリシーの上限（6,144 文字）に収まるように分けています（空白を除いて B が約 4,000 文字、C が約 3,000 文字）。
 
-## 依頼2（お問い合わせフォーム・監視の構築時）
+**お願い:** 案と違う形で付与される場合（操作を外す、対象を絞る など）は、その差分を教えてください。
+今回の HP 配信の apply では、01b の一部が付与されておらず、apply の途中で権限エラーになって何度かやり直しになりました。差分がわかっていれば、コード側で事前に合わせられます。
 
-ファイル:
-- [02-contact-form-and-monitoring-policy.json](02-contact-form-and-monitoring-policy.json): 許可セットに追加するポリシー
-- [02-workload-permissions-boundary.json](02-workload-permissions-boundary.json): アカウント内に作成していただく IAM ポリシー（権限の境界）
+### A. 01b のうち、まだ付与されていない権限
+
+| 操作 | 対象 | 使う場面 |
+|---|---|---|
+| `s3:DeleteObject` | `scd-hp-web-*/*` | HP の更新で、不要になったページや画像を S3 から消す（`aws s3 sync --delete`）。バージョニングにより、削除したファイルは30日間は復元できます |
+| `cloudfront:DeleteFunction` | `scd-hp-*` の CloudFront Function | Function の作り直し・名前の変更・撤去。今回 Terraform が作り直そうとして拒否されました（Function 自体に問題はなかったため、作り直しをやめて対応済み） |
+
+付与しない方針の場合は、その旨を教えてください。HP の更新手順と Terraform の運用をそれに合わせます。
+
+### B. お問い合わせフォーム・SSL 証明書（02a）
 
 | サービス | 用途 | 範囲 |
 |---|---|---|
@@ -43,34 +56,37 @@ Terraform の状態ファイル（tfstate）を保管するバケットを、Ter
 | IAM | Lambda 実行用ロールの作成 | `scd-hp-*` のロールのみ、権限の境界の付与を必須にしている |
 | SES | ドメイン認証、メール送信 | 東京リージョンのみ |
 | SSM パラメータストア | スパム対策キーなどの機密値の保管 | `/scd-hp/*` のみ |
+
+### C. ログ・監視・料金アラート（02b）
+
+| サービス | 用途 | 範囲 |
+|---|---|---|
 | S3 | CloudFront のアクセスログ保管 | `scd-hp-logs-*` のみ |
-| CloudWatch / Logs | アラーム、ログの保管と閲覧 | `scd-hp-*` のみ |
+| CloudWatch / Logs | アラーム、ログの保管と閲覧、CloudFront・API Gateway のログ配信 | `scd-hp-*` のみ（ログ配信の設定は対象を絞れない操作のため `*`） |
 | SNS | アラームと料金アラートの通知 | `scd-hp-*` のみ |
 | Budgets | 料金アラート | `scd-hp-*` のみ |
 
-### 権限の境界について
+### D. 権限の境界（02-workload-permissions-boundary.json）
 
 Lambda を動かすには IAM ロールを作る権限が必要ですが、そのままだと「強い権限のロールを作って Lambda に渡す」ことで、許可セットの権限を超えた操作ができてしまいます。
-これを防ぐため、ロールを作るときは権限の境界 `scd-hp-workload-boundary` を付けることを必須にしています。
+これを防ぐため、ロールを作るときは権限の境界 `scd-hp-workload-boundary` を付けることを必須にしています（B の `IamCreateRoleOnlyWithBoundary`）。
 この境界により、作ったロールでできることは、ログの書き込み、SES でのメール送信、`/scd-hp/*` のパラメータの読み取りの3つに限られます。
 
-境界のポリシーは、許可セットの権限では作成・変更できないようにしてあります。お手数ですが、管理者の方で一度だけ作成をお願いします。
+境界のポリシーは、許可セットの権限では作成・変更できないようにしてあります（B の `DenyBoundaryTampering`）。お手数ですが、管理者の方で一度だけ作成をお願いします。
 
 1. scd-corporate-hp アカウントの IAM で「ポリシーの作成」を選び、[02-workload-permissions-boundary.json](02-workload-permissions-boundary.json) の内容を貼り付ける
 2. ポリシー名を `scd-hp-workload-boundary` にして作成する
 
 ### リージョンの制限
 
-誤操作に備えて、東京（ap-northeast-1）と us-east-1 以外のリージョンでの操作を拒否する文を入れています（IAM・CloudFront などのグローバルサービスは対象外）。
+誤操作に備えて、東京（ap-northeast-1）と us-east-1 以外のリージョンでの操作を拒否する文を B に入れています（IAM・CloudFront などのグローバルサービスは対象外）。
+許可セット全体に効くため、C には入れていません。
 
-### 文字数について
+### 補足
 
-依頼2のポリシーは空白を除いて約 6,900 文字です。カスタマー管理ポリシーとして作成する場合は上限（6,144 文字）を超えるため、2つに分けて作成をお願いします。分け方の案はこちらで用意します。
+- まだ実際に構築していない部分の権限です。構築の途中で、Terraform が読み取りに使う操作などが足りないことがわかった場合は、エラーの内容を添えて追加をお願いします。
+- 問い合わせた人への自動返信メールを送る場合は、SES の本番利用の申請が必要です（社内で要否を確認中）。申請はこちらで手順を用意します。
 
 ## 確認させてください
 
-1. 付与済みの CloudFront 権限に、次の操作は含まれていますか。HP の配信設定で使います。
-   - CloudFront Functions（`/about/` を `/about/index.html` に補完する処理）の作成・公開
-   - レスポンスヘッダーポリシー（HSTS などのセキュリティヘッダー）の作成
-   - キャッシュの削除（`CreateInvalidation`）。HP 更新のたびに使います
-2. アカウント全体の「S3 パブリックアクセスのブロック」を有効にしていただけますか。どのバケットも誤って公開されないための保険です。HP は CloudFront（OAC）経由で配信するため、有効にしても影響はありません。
+1. アカウント全体の「S3 パブリックアクセスのブロック」を有効にしていただけますか。どのバケットも誤って公開されないための保険です。HP は CloudFront（OAC）経由で配信するため、有効にしても影響はありません。

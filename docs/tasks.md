@@ -27,7 +27,7 @@
 - [x] ロックファイルの作成から削除までエラーなく完了することを確認する（上長に報告済みか要確認）
 - [x] キャッシュポリシーを名前で探すのをやめ、ID を直接指定する（`cloudfront:ListCachePolicies` 権限が不要になる）
 - [x] `terraform plan` を実行し、内容をレビューしていただく（11件作成）
-- [ ] `terraform apply` で HP 用バケット `scd-hp-web-<ID>` と CloudFront を作る
+- [x] `terraform apply` で HP 用バケット `scd-hp-web-<ID>` と CloudFront を作る（2026-12-16 完了）
   - [x] 1回目: 11件中6件を作成（バケット、パブリックアクセスのブロック、所有者の強制、暗号化、バージョニング、OAC）
   - [x] 上長が不足権限を追加する（[01b-web-hosting-additional-policy.json](iam/01b-web-hosting-additional-policy.json)。ライフサイクル、CloudFront Functions、レスポンスヘッダーポリシーで拒否された）
   - [x] 2回目の plan: 5件作成・変更0・削除0
@@ -35,17 +35,22 @@
   - [x] 指摘1: CloudFront Function のリダイレクトをサイト内のパスに限定する（オープンリダイレクト対策）。plan を取り直し、5件作成・変更0・削除0
   - [x] 指摘2: 仮の HP の問い合わせフォームの「送信する」を無効にし、受け付けていない旨を表示する
   - [x] 指摘3: 配置手順の `aws s3 sync` から `--delete` を外す（HP 用バケットの `s3:DeleteObject` 権限はない）
-  - [ ] ⏳ 上長が指摘への対応を確認し、apply を承認する
-  - [ ] 2回目の apply: 残り5件
-  - [ ] apply 後、バケットポリシーの SourceArn が作成したディストリビューションの ARN と一致することを確認して上長に報告する（ライフサイクル、Functions、セキュリティヘッダー、ディストリビューション、バケットポリシー）
-- [ ] 仮ページをアップロードして動作確認する
-  - [ ] `https://xxxx.cloudfront.net/` でページが表示される
-  - [ ] HTTP でアクセスすると HTTPS に転送される
-  - [ ] 存在しないページで 404 ページが出る
-  - [ ] S3 に直接アクセスすると拒否される
-  - [ ] セキュリティヘッダー（HSTS など）が付いている
-  - [ ] `/about` が `/about/` に転送され、`//evil.example` などは外部へ転送されない
-  - [ ] 問い合わせフォームの「送信する」が押せず、案内が表示される
+  - [x] 上長が指摘への対応を確認し、apply を承認する
+  - [x] 2回目の apply: 5件中2件（ライフサイクル、レスポンスヘッダーポリシー）を作成。CloudFront Function は作成されたが、直後のタグ取得が `cloudfront:ListTagsForResource` の権限不足で失敗し、Terraform 上で作り直し扱い（tainted）になった
+  - [x] 上長が `cloudfront:ListTagsForResource` 等の権限を追加する
+  - [x] 3回目の apply: Function の作り直しが `cloudfront:DeleteFunction` の権限不足で拒否（AWS 側の変更なし）。AWS 上の Function が修正後のコードと一致していることを確認し、上長の了解を得て `terraform untaint` した
+  - [x] 4回目の apply: ディストリビューションとバケットポリシーの2件を作成。全件作成済み
+  - [x] バケットポリシーの SourceArn が作成したディストリビューションの ARN と一致することを確認した
+  - [ ] 上長に apply 完了と SourceArn の確認結果を報告する
+- [x] 仮ページをアップロードして動作確認する（URL は `terraform output site_url`）
+  - [x] トップページが表示される（200、`text/html`）
+  - [x] HTTP でアクセスすると HTTPS に転送される（301）
+  - [x] 存在しないページで 404 ページが出る（404）
+  - [x] S3 に直接アクセスすると拒否される（403）
+  - [x] セキュリティヘッダー（HSTS、nosniff、SAMEORIGIN、Referrer-Policy）が付いている
+  - [x] `/about?x=1` が `/about/?x=1` に転送され、`//evil.example`・`/\evil.example`・`/%5Cevil.example` は転送されない（404）
+  - [x] 配信中のページで「送信する」が `disabled` になっていて、案内が表示される
+  - [ ] ブラウザで見た目とページ切り替え（`#/recruit` 等）を確認する
 - [ ] CloudFront の権限が足りなければ、上長に追加を依頼する
 - [ ] ⏳ 上長が既存の CloudFront 権限の範囲を確認する
 - [ ] ⏳ 上長がアカウント全体の S3 パブリックアクセスのブロックについて回答する
@@ -59,7 +64,7 @@
 - [ ] Lambda のメール送信プログラムを作る（入力チェック、スパム対策、メール本文）
 - [ ] 手元でテストする
 - [ ] Terraform モジュール `contact-form` を作る
-- [ ] ⏳ 上長に依頼2の権限と、権限の境界ポリシー `scd-hp-workload-boundary` の作成をお願いする
+- [ ] ⏳ 上長に残りの権限をまとめて依頼する（[docs/iam/README.md](iam/README.md) の A〜D: 01b の未付与分、問い合わせフォーム、監視、権限の境界 `scd-hp-workload-boundary` の作成）
 - [ ] SES のドメイン認証の準備をする（DKIM 用の DNS レコードを用意する。MX と既存の SPF は変更しない）
 - [ ] SES のサンドボックス（送信先が認証済みアドレスに限られる初期状態）のまま送れるか確認する。自動返信をする場合は本番利用を申請する
 - [ ] plan → レビュー → apply
