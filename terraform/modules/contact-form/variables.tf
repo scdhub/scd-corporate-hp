@@ -32,7 +32,7 @@ variable "mail_from" {
 variable "mail_to" {
   description = <<-EOT
     お問い合わせの種類ごとの受付アドレスの一覧。公開リポジトリに書かないこと（環境変数 TF_VAR_contact_mail_to などで渡す）。
-    キー: default（必須。個別に指定しない種類の送り先）、dev、product、recruit、partner、other、graduate（新卒。種類は未実装）
+    キー: default（必須。個別に指定しない種類の送り先）、dev、product、recruit、partner、other、graduate（新卒・第二新卒者採用）
     例: {"default":["sales@example.co.jp"],"recruit":["jobs@example.co.jp"]}
     キーと種類の対応は lambda/contact-form/validate.mjs の KIND_ROUTE_KEYS と同じにすること。
   EOT

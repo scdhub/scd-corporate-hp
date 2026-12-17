@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validate, KINDS } from '../validate.mjs';
-import { validInput } from './fixtures.mjs';
+import { validate, KINDS, GRADUATE_KIND } from '../validate.mjs';
+import { validInput, validGraduateInput } from './fixtures.mjs';
 
 test('正しい入力は通り、確認用メールアドレスは結果に含めない', () => {
   const r = validate(validInput());
@@ -18,9 +18,10 @@ test('会社名は任意', () => {
   assert.equal(r.value.org, '');
 });
 
-test('種類は5つの選択肢のどれかでなければならない', () => {
-  assert.equal(KINDS.length, 5);
-  for (const kind of KINDS) assert.equal(validate({ ...validInput(), kind }).ok, true);
+test('種類は6つの選択肢のどれかでなければならない', () => {
+  assert.deepEqual(KINDS, ['開発・お見積りのご相談', '製品・サービスについて', '新卒・第二新卒者採用', '求人・採用', 'パートナー募集', 'その他']);
+  for (const kind of KINDS.filter((k) => k !== GRADUATE_KIND)) assert.equal(validate({ ...validInput(), kind }).ok, true);
+  assert.equal(validate(validGraduateInput()).ok, true);
   const r = validate({ ...validInput(), kind: 'スパム' });
   assert.equal(r.ok, false);
   assert.ok(r.errors.kind);
@@ -92,6 +93,60 @@ test('文字列以外の値はエラー', () => {
   const r = validate({ ...validInput(), who: { a: 1 } });
   assert.equal(r.ok, false);
   assert.ok(r.errors.who);
+});
+
+test('新卒: 学校名・学部・学科・卒業年月は必須で、会社名と内容は要らない', () => {
+  const r = validate(validGraduateInput());
+  assert.equal(r.ok, true);
+  assert.equal(r.value.school, '〇〇大学');
+  assert.equal(r.value.graduation, '2027-03');
+  assert.equal('org' in r.value, false);
+  assert.equal('message' in r.value, false);
+
+  const empty = validate({ ...validGraduateInput(), school: '', faculty: '', department: '', graduation: '' });
+  assert.deepEqual(Object.keys(empty.errors).sort(), ['department', 'faculty', 'graduation', 'school']);
+  assert.equal(empty.errors.school, '学校名を入力してください');
+});
+
+test('新卒: 会社名や内容が送られてきても使わない', () => {
+  const r = validate({ ...validGraduateInput(), org: 'あ'.repeat(500), message: 'あ'.repeat(5000) });
+  assert.equal(r.ok, true);
+  assert.equal('org' in r.value, false);
+  assert.equal('message' in r.value, false);
+});
+
+test('新卒以外: 学校の欄が送られてきても使わない', () => {
+  const r = validate({ ...validInput(), school: 'あ'.repeat(500), graduation: 'でたらめ' });
+  assert.equal(r.ok, true);
+  assert.equal('school' in r.value, false);
+  assert.equal('graduation' in r.value, false);
+});
+
+test('新卒: 学校名・学部・学科は100文字まで', () => {
+  for (const name of ['school', 'faculty', 'department']) {
+    assert.ok(validate({ ...validGraduateInput(), [name]: 'あ'.repeat(101) }).errors[name], name);
+    assert.equal(validate({ ...validGraduateInput(), [name]: 'あ'.repeat(100) }).ok, true, name);
+  }
+});
+
+test('新卒: 卒業年月は 2027-03 の形（HP の年月の欄の値）にそろえる', () => {
+  assert.equal(validate({ ...validGraduateInput(), graduation: '2025-12' }).value.graduation, '2025-12');
+  // 年月の部品がないブラウザ（Firefox など）では文字で打ち込まれる
+  for (const typed of ['2027年3月', '2027年03月', '2027/3', '2027/03', '2027.3', '2027-3', '202703', '２０２７年３月', '2027 年 3 月']) {
+    const r = validate({ ...validGraduateInput(), graduation: typed });
+    assert.equal(r.ok, true, typed);
+    assert.equal(r.value.graduation, '2027-03', typed);
+  }
+});
+
+test('新卒: 読めない卒業年月はエラー', () => {
+  for (const bad of ['2027-13', '2027-00', '20273', '令和9年3月', '1899-03', '27年3月', '2027年', '3月']) {
+    assert.equal(
+      validate({ ...validGraduateInput(), graduation: bad }).errors?.graduation,
+      '卒業年月・卒業見込み年月は「2027年3月」のように入力してください',
+      bad,
+    );
+  }
 });
 
 test('同意は true のときだけ通す', () => {

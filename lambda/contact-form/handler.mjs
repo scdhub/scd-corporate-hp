@@ -12,9 +12,9 @@ export const HONEYPOT_FIELD = 'website';
 
 /**
  * 送り先の一覧で使えるキー。
- * default: 一覧にないキーの種類の送り先（必須）。graduate: 新卒（種類はまだない。設計書 8 章）。
+ * default: 一覧にないキーの種類の送り先（必須）。それ以外は種類ごとのキー（validate.mjs の KIND_ROUTE_KEYS）。
  */
-export const ROUTE_KEYS = ['default', ...new Set(Object.values(KIND_ROUTE_KEYS)), 'graduate'];
+export const ROUTE_KEYS = ['default', ...new Set(Object.values(KIND_ROUTE_KEYS))];
 
 /**
  * 送り先の一覧（JSON）を読む。誤りがあれば例外を投げる（起動時に気づけるように）。
