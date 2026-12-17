@@ -21,7 +21,7 @@ site/ のファイルを直す → 手元で表示を確かめる → Git にコ
 | Terraform | アップロード先を `terraform output` から読むために使う（[terraform/README.md](../terraform/README.md) の手順で `terraform init` 済みであること） |
 | AWS CLI のプロファイル | HP リニューアル専用アカウントの SSO のプロファイル `scd-corporate-hp`（作り方は terraform/README.md の「前提」） |
 | 環境変数 `TF_VAR_aws_account_id` | HP 専用アカウントの ID。スクリプトは、ログイン中のアカウントがこれと一致しないと実行を拒否します（既存の環境を誤って変えないため） |
-| 権限 | 許可セット `SCD-HP-TerraformDeveloper` の HP 用バケットの読み書き・削除と、CloudFront のキャッシュの削除（付与済み） |
+| 権限 | 許可セット `SCD-HP-TerraformDeveloper` の HP 用バケットの読み書きと、CloudFront のキャッシュの削除（付与済み） |
 
 Terraform を使わない人が更新する場合は、アップロード先をスクリプトの引数で渡せます（6章）。
 
@@ -61,16 +61,11 @@ aws sso login --profile scd-corporate-hp
 .\scripts\deploy-site.ps1
 ```
 
-次のことを表示します。何も変えません。
-
-- アップロードされるファイル（`(dryrun) upload: ...`）
-- S3 から削除されるファイル（`(dryrun) delete: ...`）。`site/` にないファイルは S3 からも消します
-
-**削除されるファイルの一覧を必ず確かめてください。** 消すつもりのないファイルが出ていたら、`site/` からなくなっていないか確かめます。
+アップロードされるファイル（`(dryrun) upload: ...`）を表示します。
 
 更新していないファイルがアップロードの一覧に出ることがあります。Git でファイルを取り出し直すとファイルの日時が新しくなるためで、中身が同じなら問題ありません。
 
-### 3.5 実行する
+### 3.5 更新を反映する
 
 ```powershell
 .\scripts\deploy-site.ps1 -Apply
@@ -80,14 +75,29 @@ aws sso login --profile scd-corporate-hp
 
 1. ログイン中のアカウントが HP 専用アカウントかを確かめる
 2. ファイルの種類ごとに、種類（Content-Type）とキャッシュの期間（Cache-Control）を付けてアップロードする
-3. `site/` にないファイルを S3 から削除する
-4. CloudFront のキャッシュを削除し、完了を待つ（通常は数分）
-5. HP の URL を開けるか確かめる
+3. CloudFront のキャッシュを削除し、完了を待つ（通常は数分）
+4. HP の URL を開けるか確かめる
 
 ### 3.6 ブラウザで確かめる
 
 - スクリプトの最後に表示される URL をブラウザで開き、変更が反映されていることを確かめます。
 - 古い表示のままのときは、ブラウザの再読み込み（Ctrl + F5）をします。ブラウザは HTML を最長 5 分、それ以外のファイルを最長 1 時間覚えています。
+
+### 3.7 S3 から不要なファイルを削除する場合
+
+通常の更新では、S3 上の既存ファイルは削除されません。削除が必要なときは、公開するファイル一式が `site/` にそろっていることを確認します。
+
+```powershell
+.\scripts\deploy-site.ps1 -DeleteMissing
+```
+
+アップロード対象と、`site/` にないため S3 から削除されるファイル（`(dryrun) delete: ...`）を表示します。**削除一覧を確認し、意図したファイルだけが出ている場合**に実行します。
+
+```powershell
+.\scripts\deploy-site.ps1 -Apply -DeleteMissing
+```
+
+アップロード後に不要なファイルを削除し、CloudFront のキャッシュを削除します。S3 オブジェクトの削除には `s3:DeleteObject` 権限が必要です。
 
 ## 4. キャッシュの扱い
 
@@ -111,6 +121,8 @@ git restore --source <コミット> -- site/
 .\scripts\deploy-site.ps1           # 確認だけ
 .\scripts\deploy-site.ps1 -Apply
 ```
+
+戻す版にないファイルも S3 から取り除く場合は、3.7 の手順で削除対象を確認します。
 
 戻した内容も、あとでコミットしてレビューを受け、`main` に入れます（`main` と公開中の内容をそろえておくため）。
 
