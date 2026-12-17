@@ -65,7 +65,7 @@
 - [ ] 仕様を決める（下の「未決事項」の 1〜4）
 - [x] HP の「送信する」を API につなぐ（`site/index.html`）。API の応答を確認してから完了画面を出す。仮サイト用の案内は削除
   - [ ] **API の動作確認が済むまで、この版の HP は S3 にアップロードしない**（先に上げると送信が必ず失敗するため）
-- [ ] HP 用バケットから不要なファイルを削除する方法を決める（`s3:DeleteObject` を依頼するか、手順で対応するか）。サイト更新手順とあわせて決める
+- [x] HP 用バケットの `s3:DeleteObject` を付与済み（2026-12-17）。不要なファイルを削除する場合は、[HP 更新手順書](site-update.md) に従い `-DeleteMissing` で対象を確認し、`-Apply -DeleteMissing` で実行する
 - [x] Lambda のメール送信プログラムを作る（`lambda/contact-form`。入力チェック、CloudFront 経由の確認、ボット除け、メール本文）
 - [x] 手元でテストする（`node --test`、40件すべて成功。2026-12-17 に文字数の上限、種類ごとの送り先の振り分け、OmniLogeX を受け付けないこと、新卒・第二新卒の応募のテストを追加）
 - [x] Terraform モジュール `contact-form` を作り、static-site モジュールに `/api/*` の転送を追加する
@@ -131,7 +131,9 @@
 - [ ] 公開版を1ファイル版にするか、分割版にするか確認する
 - [ ] 旧 URL から新 URL への転送の一覧を作る（案: /company/* → /#company、/service/* → /#services、/recruit/* → /#/recruit、/partner/* → /#join、/contact/* → /#/contact、/privacy/ → /#/privacy、/security/ → /#/security、/topics/* は未決事項 10 しだい）
 - [ ] 転送を CloudFront Functions（または KeyValueStore）に組み込む
-- [ ] HP を S3 にアップロードしてキャッシュを削除する手順を整える（手動のスクリプトか、CI での自動化か）
+- [x] HP を S3 にアップロードしてキャッシュを削除する手順を整える（2026-12-17。スクリプト `scripts/deploy-site.ps1` と [HP 更新手順書](site-update.md)。手動で実行する。CI での自動化は未決事項 13）
+  - [x] 「確認だけ」のモードで本番のバケットに対して動くことを確認した（何も変えていない）。`-Apply` での実行はまだしていない
+  - [ ] 古い版の取り出しに使う `s3:ListBucketVersions`・`s3:GetObjectVersion` を上長に依頼する（試したところ `AccessDenied`。監視の追加の権限と一緒に依頼する）
 - [ ] 本番相当の内容で動作確認する
 
 ## 6. 既存ドメイン（www.scd.co.jp）への切り替え準備
@@ -206,5 +208,5 @@ DNS の管理者に頼むことと、待たずに自分でできることを分�
 | 11 | お問い合わせページの電話の受付時間（仮の HP では「要確認」） | 5 |
 | 12 | `scd.co.jp` の DNS の管理者（DKIM 用 CNAME の追加と、www の切り替えを依頼する先）と、www.scd.co.jp を切り替える時期。管理者は、お問い合わせフォームの apply より前に確認する | 3, 6 |
 | 13 | HP の更新を手動のスクリプトで行うか、CI で自動にするか | 5 |
-| 14 | HP 用バケットから不要なファイルを削除する方法（`s3:DeleteObject` を依頼するか、手順で対応するか） | 3, 5 |
+| 14 | HP 用バケットの不要なファイルは、対象を確認してから `-Apply -DeleteMissing` で削除する（[HP 更新手順書](site-update.md)） | 3, 5 |
 | 15 | ~~新卒の応募~~ → お問い合わせの種類「新卒・第二新卒者採用」で受け付ける（2026-12-17。HP は PR #4、API は PR #3。設計書 8 章） | 3, 5 |
