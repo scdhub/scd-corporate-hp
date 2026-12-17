@@ -3,8 +3,9 @@
   site/ の HP のファイルを S3 にアップロードし、CloudFront のキャッシュを削除する。
 
 .DESCRIPTION
-  既定は「確認だけ」（何がアップロード・削除されるかを表示するだけで、何も変えない）。
-  -Apply を付けたときだけ、実際にアップロード・削除・キャッシュの削除を行う。
+  既定はアップロード対象の確認だけを行う。
+  -Apply でアップロードとキャッシュの削除を行う。S3 上のファイルを削除するには -Apply -DeleteMissing を指定する。
+  -DeleteMissing だけを付けると、削除対象も表示する。
 
   手順の説明は docs/site-update.md を参照。
 
@@ -13,12 +14,16 @@
   .\scripts\deploy-site.ps1
 
 .EXAMPLE
-  # 実行する
+  # ファイルを更新する
   .\scripts\deploy-site.ps1 -Apply
+
+.EXAMPLE
+  # 不要なファイルの削除対象を確認する
+  .\scripts\deploy-site.ps1 -DeleteMissing
 #>
 [CmdletBinding()]
 param(
-  # 実際にアップロード・削除・キャッシュの削除を行う。付けなければ確認だけ
+  # 実際にアップロードと CloudFront のキャッシュの削除を行う。付けなければ確認だけ
   [switch]$Apply,
 
   # AWS CLI のプロファイル（SSO でログインしたもの）
@@ -33,7 +38,10 @@ param(
   [string]$DistributionId,
 
   # 動作確認に使う HP の URL。省略すると terraform output から読む
-  [string]$SiteUrl
+  [string]$SiteUrl,
+
+  # ローカルにない S3 オブジェクトを削除する。-Apply がなければ対象の表示だけ。
+  [switch]$DeleteMissing
 )
 
 $ErrorActionPreference = 'Stop'
@@ -139,20 +147,23 @@ foreach ($ext in $Types.Keys) {
 }
 
 # ------------------------------------------------------------
-$mode = if ($Apply) { 'site/ にないファイルを S3 から削除する' } else { 'S3 から削除されるファイルを表示する（確認だけ）' }
-Write-Step $mode
-Write-Host '削除したファイルは、バケットのバージョニングにより 30 日間は復元できます'
-# -Apply のときは上ですべてのファイルをアップロード済みのため、ここではアップロードは起きず、削除だけが行われる。
-# 確認だけのときは上で実際にはアップロードしていないため、ここでもアップロードの行が出る。紛らわしいので削除の行だけを表示する
-$deleteOutput = @(aws s3 sync $SiteDir "s3://$BucketName/" @dryRunArgs --no-progress --delete @excludeArgs)
-$syncExit = $LASTEXITCODE
-$deleteLines = @($deleteOutput | Where-Object { $_ -match 'delete: ' })
-$deleteLines | ForEach-Object { Write-Host $_ }
-if ($syncExit -ne 0) { Stop-Deploy "削除に失敗しました（終了コード $syncExit）。上のメッセージを確認してください" }
-if ($deleteLines.Count -eq 0) { Write-Host '削除するファイルはありません' }
+if ($DeleteMissing) {
+  $mode = if ($Apply) { 'site/ にないファイルを S3 から削除する' } else { 'S3 から削除されるファイルを表示する（確認だけ）' }
+  Write-Step $mode
+  Write-Host '削除したファイルは、バケットのバージョニングにより 30 日間は復元できます'
+  # -Apply のときは上ですべてのファイルをアップロード済みのため、ここではアップロードは起きず、削除だけが行われる。
+  # 確認だけのときは上で実際にはアップロードしていないため、ここでもアップロードの行が出る。紛らわしいので削除の行だけを表示する
+  $deleteOutput = @(aws s3 sync $SiteDir "s3://$BucketName/" @dryRunArgs --no-progress --delete @excludeArgs)
+  $syncExit = $LASTEXITCODE
+  $deleteLines = @($deleteOutput | Where-Object { $_ -match 'delete: ' })
+  $deleteLines | ForEach-Object { Write-Host $_ }
+  if ($syncExit -ne 0) { Stop-Deploy "削除に失敗しました（終了コード $syncExit）。上のメッセージを確認してください" }
+  if ($deleteLines.Count -eq 0) { Write-Host '削除するファイルはありません' }
+}
 
 if (-not $Apply) {
-  Write-Host "`n確認だけで終わりました（何も変えていません）。上の内容でよければ -Apply を付けて実行してください。" -ForegroundColor Yellow
+  $applyOptions = if ($DeleteMissing) { '-Apply -DeleteMissing' } else { '-Apply' }
+  Write-Host "`n確認だけで終わりました（何も変えていません）。上の内容でよければ $applyOptions を付けて実行してください。" -ForegroundColor Yellow
   exit 0
 }
 
