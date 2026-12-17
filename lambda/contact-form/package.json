@@ -1,0 +1,12 @@
+{
+  "name": "scd-hp-contact-form",
+  "private": true,
+  "description": "HP のお問い合わせフォームからメールを送る Lambda。外部ライブラリは使わない（SES の SDK は Lambda の実行環境のものを使う）",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

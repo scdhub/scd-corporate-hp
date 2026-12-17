@@ -162,7 +162,6 @@
         "ses:DeleteConfigurationSetEventDestination",
         "ses:TagResource",
         "ses:UntagResource",
-        "ses:SendEmail",
         "ses:Get*",
         "ses:List*"
       ],

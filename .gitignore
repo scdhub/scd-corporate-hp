@@ -6,6 +6,8 @@ crash.log
 crash.*.log
 *.tfplan
 tfplan
+# Lambda のコードを zip にしたもの（terraform plan のたびに作られる）
+**/.build/
 # 個人ごと・機密を含む変数ファイル（コミットしない）
 *.local.tfvars
 override.tf

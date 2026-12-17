@@ -12,3 +12,18 @@ output "site_url" {
   description = "HP の URL"
   value       = "https://${module.static_site.distribution_domain_name}/"
 }
+
+output "contact_function_name" {
+  description = "お問い合わせフォームの Lambda 関数名"
+  value       = var.contact_form_enabled ? module.contact_form[0].function_name : null
+}
+
+output "contact_log_group_name" {
+  description = "お問い合わせフォームの Lambda のロググループ"
+  value       = var.contact_form_enabled ? module.contact_form[0].log_group_name : null
+}
+
+output "contact_ses_dkim_records" {
+  description = "DNS に追加する DKIM 用の CNAME レコード（SES の送信元ドメインの認証用）"
+  value       = var.contact_form_enabled ? module.contact_form[0].ses_dkim_records : []
+}
