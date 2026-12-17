@@ -174,13 +174,24 @@ DNS の管理者に頼むことと、待たずに自分でできることを分�
 
 ## 7. ドキュメント（成果物）
 
+成果物の一覧と置き場所は [docs/deliverables/README.md](deliverables/README.md)。
+
 - [ ] Terraform のソースコード一式（このリポジトリ）
 - [ ] お問い合わせメール送信プログラム一式（このリポジトリ）
 - [ ] AWS 構成図（構築後の確定版）
+  - [x] 下書きを作る（[deliverables/architecture.md](deliverables/architecture.md)）（2026-12-17）
+  - [ ] お問い合わせフォームと監視の apply の後、実際の構成と見比べて確定する
 - [ ] 環境構築手順書（Terraform の実行手順を含む）
+  - [x] 下書きを作る（[deliverables/environment-setup.md](deliverables/environment-setup.md)）（2026-12-17）
+  - [ ] お問い合わせフォームと監視の apply で手順どおりに進むか確かめる
 - [ ] HP 更新手順書
+  - [x] 手順書と更新用のスクリプトを作る（ブランチ feature/site-update-procedure の docs/site-update.md）（2026-12-17）
+  - [ ] スクリプトで実際に更新して確かめる
 - [ ] 動作確認結果
-- [ ] AWS 月額料金の概算
+  - [x] 記録表を作り、静的サイトの確認結果を書く（[deliverables/test-results.md](deliverables/test-results.md)）（2026-12-17）
+  - [ ] お問い合わせフォーム・監視・ドメインの確認結果を書く
+- [x] AWS 月額料金の概算（[deliverables/cost-estimate.md](deliverables/cost-estimate.md)）（2026-12-17）
+  - [ ] SES の Essentials プランに月額の固定料金がないことを確かめる
 
 ## 未決事項
 
