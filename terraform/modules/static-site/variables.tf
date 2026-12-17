@@ -60,6 +60,43 @@ variable "hsts_max_age_seconds" {
   default     = 31536000
 }
 
+variable "api_origin" {
+  description = <<-EOT
+    API（お問い合わせフォームなど）への転送設定。null なら転送しない（HP だけを配信する）。
+    - domain_name: 転送先のドメイン名（例: API Gateway の xxxx.execute-api.ap-northeast-1.amazonaws.com）
+    - path_pattern: 転送するパス（例: /api/*）
+  EOT
+  type = object({
+    domain_name  = string
+    path_pattern = string
+  })
+  default = null
+}
+
+variable "api_origin_verify_value" {
+  description = "API への転送時にヘッダー X-Origin-Verify として付ける秘密の値。API 側でこれを確認し、CloudFront を通らない直接のアクセスを拒否する。api_origin を指定する場合は必須"
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+variable "api_cache_policy_id" {
+  description = "API への転送に使うキャッシュポリシーの ID。既定値は AWS マネージドポリシー「CachingDisabled」（キャッシュしない）"
+  type        = string
+  default     = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
+}
+
+variable "api_origin_request_policy_id" {
+  description = <<-EOT
+    API への転送に使うオリジンリクエストポリシーの ID。
+    既定値は AWS マネージドポリシー「AllViewerExceptHostHeader」（Host 以外のヘッダー・クエリ・Cookie を転送する）。
+    Host を転送すると API Gateway が受け付けないため、Host は除く。
+    https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-origin-request-policies.html
+  EOT
+  type        = string
+  default     = "b689b0a8-53d0-40ab-baf2-68738e2966ac"
+}
+
 variable "force_destroy_bucket" {
   description = "terraform destroy 時に中身が残っていてもバケットを削除するか（検証環境向け。本番は false）"
   type        = bool

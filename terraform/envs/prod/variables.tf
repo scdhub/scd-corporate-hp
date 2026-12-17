@@ -46,3 +46,89 @@ variable "site_acm_certificate_arn" {
   type        = string
   default     = null
 }
+
+# ------------------------------------------------------------
+# お問い合わせフォーム
+# ------------------------------------------------------------
+variable "contact_form_enabled" {
+  description = "お問い合わせフォーム（API Gateway + Lambda + SES）を作るか"
+  type        = bool
+  default     = true
+}
+
+variable "contact_mail_from" {
+  description = "お問い合わせメールの送信元アドレス（contact_ses_domain のドメインのアドレス）"
+  type        = string
+}
+
+variable "contact_mail_to" {
+  description = <<-EOT
+    お問い合わせの種類ごとの受付アドレスの一覧（キーは modules/contact-form の mail_to を参照）。公開リポジトリに書かないため、環境変数で渡す。
+    例（PowerShell）: [Environment]::SetEnvironmentVariable("TF_VAR_contact_mail_to", '{"default":["sales@example.co.jp"],"recruit":["jobs@example.co.jp"]}', "User")
+  EOT
+  type        = map(list(string))
+  sensitive   = true
+}
+
+variable "contact_ses_domain" {
+  description = "SES に登録する送信元のドメイン"
+  type        = string
+}
+
+variable "contact_ses_verify_recipient_addresses" {
+  description = "受付アドレスを SES に個別に登録するか（サンドボックス中で、送信元ドメインの認証が済んでいない場合に使う）"
+  type        = bool
+  default     = false
+}
+
+variable "contact_auto_reply_enabled" {
+  description = "問い合わせた人に受付確認メールを送るか（SES の本番利用の申請が必要）"
+  type        = bool
+  default     = false
+}
+
+variable "contact_site_name" {
+  description = "受付確認メールの件名・署名に使う名前"
+  type        = string
+}
+
+# ------------------------------------------------------------
+# ログ・監視・料金アラート
+# ------------------------------------------------------------
+variable "monitoring_enabled" {
+  description = "ログ・監視・料金アラートを作るか"
+  type        = bool
+  default     = true
+}
+
+variable "alert_emails" {
+  description = <<-EOT
+    アラームと料金アラートの通知先のメールアドレス。公開リポジトリに書かないため、環境変数で渡す。
+    【暫定】今は担当者2名の個人アドレス。メーリングリストができたら差し替える（docs/design/monitoring.md の 5章）。
+    例（PowerShell）: [Environment]::SetEnvironmentVariable("TF_VAR_alert_emails", '["ops@example.co.jp"]', "User")
+  EOT
+  type        = list(string)
+  sensitive   = true
+  default     = []
+}
+
+variable "monthly_budget_usd" {
+  description = "料金アラートの月額の予算（米ドル）"
+  type        = number
+}
+
+variable "cloudfront_log_retention_days" {
+  description = "CloudFront のアクセスログの保存期間（日）"
+  type        = number
+}
+
+variable "contact_requests_per_hour_threshold" {
+  description = "お問い合わせの API へのリクエストが、1時間にこの件数以上になったら通知する"
+  type        = number
+}
+
+variable "workload_permissions_boundary_name" {
+  description = "Lambda 実行用ロールに付ける権限の境界ポリシーの名前（管理者が作成したもの）"
+  type        = string
+  default     = "scd-hp-workload-boundary"
+}
