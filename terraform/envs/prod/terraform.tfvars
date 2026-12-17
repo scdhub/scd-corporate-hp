@@ -17,4 +17,6 @@ aws_region = "ap-northeast-1"
 contact_ses_domain = "scd.co.jp"
 contact_mail_from  = "noreply@scd.co.jp" # 仮（未決事項 4）
 contact_site_name  = "株式会社システム創造開発"
+# SES のサンドボックス中も会社宛ての通知を送れるよう、受付アドレスを SES に登録する（apply 後に各アドレスへ確認メールが届く）
+contact_ses_verify_recipient_addresses = true
 # contact_auto_reply_enabled = false     # 未決事項 2。true にする場合は SES の本番利用の申請が必要
