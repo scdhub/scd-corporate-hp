@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHandler, loadConfig, parseMailRoutes, MAX_BODY_BYTES, HONEYPOT_FIELD } from '../handler.mjs';
-import { validInput } from './fixtures.mjs';
+import { validInput, validGraduateInput } from './fixtures.mjs';
 
 const SECRET = 'test-origin-secret';
 const ROUTES = JSON.stringify({
   default: ['info@example.jp', 'sales@example.jp'],
   recruit: ['jobs@example.jp'],
+  graduate: ['newgrad@example.jp'],
 });
 
 function setup({ sendEmail, env = {} } = {}) {
@@ -62,6 +63,36 @@ test('種類によって送り先を変える。一覧にない種類は default
   assert.deepEqual(sent[1].to, ['info@example.jp', 'sales@example.jp']);
   assert.equal(logs[0].route, 'recruit');
   assert.equal(logs[1].route, 'default');
+});
+
+test('新卒の応募は新卒の受付に送り、学校の欄を本文に入れる', async () => {
+  const { handler, sent, logs } = setup();
+  const res = await handler(event(validGraduateInput()));
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(sent[0].to, ['newgrad@example.jp']);
+  assert.equal(sent[0].replyTo, 'hanako@example.com');
+  assert.equal(sent[0].subject, '【ホームページ】お問い合わせ（新卒・第二新卒者採用）');
+  assert.match(sent[0].text, /■ 学校名\n〇〇大学/);
+  assert.match(sent[0].text, /■ 学部\n工学部/);
+  assert.match(sent[0].text, /■ 学科\n情報工学科/);
+  assert.match(sent[0].text, /■ 卒業年月・卒業見込み年月\n2027年3月/);
+  assert.equal(sent[0].text.includes('会社名・団体名'), false);
+  assert.equal(sent[0].text.includes('お問い合わせ内容'), false);
+  assert.equal(logs[0].route, 'graduate');
+});
+
+test('新卒の受付が一覧になければ default に送る', async () => {
+  const { handler, sent, logs } = setup({ env: { MAIL_ROUTES: JSON.stringify({ default: ['info@example.jp'] }) } });
+  await handler(event(validGraduateInput()));
+  assert.deepEqual(sent[0].to, ['info@example.jp']);
+  assert.equal(logs[0].route, 'default');
+});
+
+test('新卒以外の本文に学校の欄は入れない', async () => {
+  const { handler, sent } = setup();
+  await handler(event({ ...validInput(), school: '〇〇大学' }));
+  assert.equal(sent[0].text.includes('学校名'), false);
+  assert.equal(sent[0].text.includes('〇〇大学'), false);
 });
 
 test('ログに送り先のアドレスを出さない', async () => {
