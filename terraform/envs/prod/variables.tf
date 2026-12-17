@@ -63,10 +63,10 @@ variable "contact_mail_from" {
 
 variable "contact_mail_to" {
   description = <<-EOT
-    お問い合わせの受付アドレス（複数可）。公開リポジトリに書かないため、環境変数で渡す。
-    例（PowerShell）: [Environment]::SetEnvironmentVariable("TF_VAR_contact_mail_to", '["info@example.co.jp"]', "User")
+    お問い合わせの種類ごとの受付アドレスの一覧（キーは modules/contact-form の mail_to を参照）。公開リポジトリに書かないため、環境変数で渡す。
+    例（PowerShell）: [Environment]::SetEnvironmentVariable("TF_VAR_contact_mail_to", '{"default":["sales@example.co.jp"],"recruit":["jobs@example.co.jp"]}', "User")
   EOT
-  type        = list(string)
+  type        = map(list(string))
   sensitive   = true
 }
 

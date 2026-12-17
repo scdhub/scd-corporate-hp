@@ -2,14 +2,19 @@
 // HP 側（site/index.html の RULES）と同じ規則にそろえている。片方を変えたら、もう片方も変えること。
 // ここで見つかった誤りは HP 側の該当項目に表示される。
 
-export const KINDS = [
-  '開発・お見積りのご相談',
-  '製品・サービスについて',
-  'OmniLogeX',
-  '求人・採用',
-  'パートナー募集',
-  'その他',
-];
+/**
+ * お問い合わせの種類と、送り先を振り分けるためのキー。
+ * 送り先は Lambda が種類から決める（ブラウザから送り先を送らせない）。
+ */
+export const KIND_ROUTE_KEYS = {
+  '開発・お見積りのご相談': 'dev',
+  '製品・サービスについて': 'product',
+  '求人・採用': 'recruit',
+  'パートナー募集': 'partner',
+  'その他': 'other',
+};
+
+export const KINDS = Object.keys(KIND_ROUTE_KEYS);
 
 const KANA = /^[ァ-ヶー・ 　]+$/;
 const ASCII = /^[\x21-\x7e]+$/;

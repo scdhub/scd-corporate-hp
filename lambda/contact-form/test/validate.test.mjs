@@ -18,8 +18,8 @@ test('会社名は任意', () => {
   assert.equal(r.value.org, '');
 });
 
-test('種類は6つの選択肢のどれかでなければならない', () => {
-  assert.equal(KINDS.length, 6);
+test('種類は5つの選択肢のどれかでなければならない', () => {
+  assert.equal(KINDS.length, 5);
   for (const kind of KINDS) assert.equal(validate({ ...validInput(), kind }).ok, true);
   const r = validate({ ...validInput(), kind: 'スパム' });
   assert.equal(r.ok, false);
@@ -38,6 +38,10 @@ test('文字数の上限', () => {
   assert.ok(validate({ ...validInput(), who: 'あ'.repeat(51) }).errors.who);
   assert.ok(validate({ ...validInput(), message: 'あ'.repeat(2001) }).errors.message);
   assert.equal(validate({ ...validInput(), message: 'あ'.repeat(2000) }).ok, true);
+});
+
+test('種類から外した OmniLogeX は受け付けない（2026-12-17 に削除）', () => {
+  assert.ok(validate({ ...validInput(), kind: 'OmniLogeX' }).errors.kind);
 });
 
 test('フリガナはカタカナのみ', () => {

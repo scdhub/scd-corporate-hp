@@ -1,5 +1,8 @@
 locals {
   function_name = "${var.name_prefix}-contact-form"
+
+  # 送り先のアドレスを重複なく並べたもの（SES に個別に登録する場合に使う）
+  recipient_addresses = distinct(flatten(values(var.mail_to)))
 }
 
 # ------------------------------------------------------------
@@ -91,7 +94,7 @@ resource "aws_lambda_function" "this" {
     variables = {
       ORIGIN_VERIFY_VALUE = random_password.origin_verify.result
       MAIL_FROM           = var.mail_from
-      MAIL_TO             = join(",", var.mail_to)
+      MAIL_ROUTES         = jsonencode(var.mail_to)
       AUTO_REPLY_ENABLED  = tostring(var.auto_reply_enabled)
       SITE_NAME           = var.site_name
     }
@@ -163,6 +166,6 @@ resource "aws_sesv2_email_identity" "domain" {
 # サンドボックス中に、受付アドレスを個別に登録する場合だけ作る。
 # アドレスを for_each のキーにすると plan の表示にアドレスが出るため、件数（count）で作る
 resource "aws_sesv2_email_identity" "recipient" {
-  count          = var.ses_verify_recipient_addresses ? nonsensitive(length(var.mail_to)) : 0
-  email_identity = var.mail_to[count.index]
+  count          = var.ses_verify_recipient_addresses ? nonsensitive(length(local.recipient_addresses)) : 0
+  email_identity = local.recipient_addresses[count.index]
 }

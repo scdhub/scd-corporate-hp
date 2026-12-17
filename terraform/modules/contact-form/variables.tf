@@ -30,13 +30,28 @@ variable "mail_from" {
 }
 
 variable "mail_to" {
-  description = "お問い合わせの受付アドレス（複数可）。公開リポジトリに書かないこと（環境変数 TF_VAR_contact_mail_to などで渡す）"
-  type        = list(string)
+  description = <<-EOT
+    お問い合わせの種類ごとの受付アドレスの一覧。公開リポジトリに書かないこと（環境変数 TF_VAR_contact_mail_to などで渡す）。
+    キー: default（必須。個別に指定しない種類の送り先）、dev、product、recruit、partner、other、graduate（新卒。種類は未実装）
+    例: {"default":["sales@example.co.jp"],"recruit":["jobs@example.co.jp"]}
+    キーと種類の対応は lambda/contact-form/validate.mjs の KIND_ROUTE_KEYS と同じにすること。
+  EOT
+  type        = map(list(string))
   sensitive   = true
 
   validation {
-    condition     = length(var.mail_to) > 0
-    error_message = "受付アドレスを1つ以上指定してください。"
+    condition     = contains(keys(var.mail_to), "default")
+    error_message = "受付アドレスの一覧に default（個別に指定しない種類の送り先）を入れてください。"
+  }
+
+  validation {
+    condition     = alltrue([for k in keys(var.mail_to) : contains(["default", "dev", "product", "recruit", "partner", "other", "graduate"], k)])
+    error_message = "受付アドレスの一覧に知らないキーがあります。使えるキーは default / dev / product / recruit / partner / other / graduate です。"
+  }
+
+  validation {
+    condition     = alltrue([for list in values(var.mail_to) : length(list) > 0 && alltrue([for a in list : can(regex("^[^@\\s]+@[^@\\s]+$", a))])])
+    error_message = "受付アドレスの一覧の各キーには、メールアドレスを1つ以上並べてください。"
   }
 }
 

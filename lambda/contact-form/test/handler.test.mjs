@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHandler, loadConfig, MAX_BODY_BYTES, HONEYPOT_FIELD } from '../handler.mjs';
+import { createHandler, loadConfig, parseMailRoutes, MAX_BODY_BYTES, HONEYPOT_FIELD } from '../handler.mjs';
 import { validInput } from './fixtures.mjs';
 
 const SECRET = 'test-origin-secret';
+const ROUTES = JSON.stringify({
+  default: ['info@example.jp', 'sales@example.jp'],
+  recruit: ['jobs@example.jp'],
+});
 
 function setup({ sendEmail, env = {} } = {}) {
   const sent = [];
@@ -11,7 +15,7 @@ function setup({ sendEmail, env = {} } = {}) {
   const config = loadConfig({
     ORIGIN_VERIFY_VALUE: SECRET,
     MAIL_FROM: 'noreply@example.jp',
-    MAIL_TO: 'info@example.jp, sales@example.jp',
+    MAIL_ROUTES: ROUTES,
     ...env,
   });
   const handler = createHandler({
@@ -47,7 +51,49 @@ test('正しい入力なら会社にメールを送り、200 を返す', async (
   assert.match(sent[0].text, /受付日時: 2026\/12\/17 10:02:03/);
   assert.match(sent[0].text, /山田 太郎/);
   assert.equal(res.headers['cache-control'], 'no-store');
-  assert.deepEqual(logs, [{ requestId: 'req-1', result: 'sent', kind: '開発・お見積りのご相談', autoReply: 'disabled' }]);
+  assert.deepEqual(logs, [{ requestId: 'req-1', result: 'sent', kind: '開発・お見積りのご相談', route: 'default', autoReply: 'disabled' }]);
+});
+
+test('種類によって送り先を変える。一覧にない種類は default に送る', async () => {
+  const { handler, sent, logs } = setup();
+  await handler(event({ ...validInput(), kind: '求人・採用' }));
+  await handler(event({ ...validInput(), kind: 'パートナー募集' }));
+  assert.deepEqual(sent[0].to, ['jobs@example.jp']);
+  assert.deepEqual(sent[1].to, ['info@example.jp', 'sales@example.jp']);
+  assert.equal(logs[0].route, 'recruit');
+  assert.equal(logs[1].route, 'default');
+});
+
+test('ログに送り先のアドレスを出さない', async () => {
+  const { handler, logs } = setup();
+  await handler(event({ ...validInput(), kind: '求人・採用' }));
+  await handler(event(validInput()));
+  const text = JSON.stringify(logs);
+  for (const addr of ['info@example.jp', 'sales@example.jp', 'jobs@example.jp']) {
+    assert.equal(text.includes(addr), false, `${addr} がログに出ている`);
+  }
+});
+
+test('ブラウザから送り先を送られても使わない', async () => {
+  const { handler, sent } = setup();
+  await handler(event({ ...validInput(), to: 'evil@example.com', mailTo: ['evil@example.com'] }));
+  assert.deepEqual(sent[0].to, ['info@example.jp', 'sales@example.jp']);
+});
+
+test('送り先の一覧の誤りは起動時にエラー（アドレスはメッセージに出さない）', () => {
+  assert.throws(() => parseMailRoutes('not json'), /JSON として読めません/);
+  assert.throws(() => parseMailRoutes('["a@example.jp"]'), /オブジェクト/);
+  assert.throws(() => parseMailRoutes('{"recruit":["a@example.jp"]}'), /default がありません/);
+  assert.throws(() => parseMailRoutes('{"default":["a@example.jp"],"recruite":["b@example.jp"]}'), /知らないキー.*recruite/);
+  assert.throws(() => parseMailRoutes('{"default":[]}'), /default は、アドレスを1つ以上/);
+  assert.throws(() => parseMailRoutes('{"default":"a@example.jp"}'), /default は、アドレスを1つ以上/);
+  try {
+    parseMailRoutes('{"default":["secret@example.jp"],"partner":["x"]}');
+    assert.fail('例外が出ていない');
+  } catch (e) {
+    assert.equal(e.message.includes('secret@example.jp'), false);
+  }
+  assert.deepEqual(parseMailRoutes('{"default":["a@example.jp"],"graduate":["b@example.jp"]}').graduate, ['b@example.jp']);
 });
 
 test('ログに個人情報を出さない', async () => {
@@ -157,4 +203,5 @@ test('自動返信だけ失敗した場合は、会社には届いているの�
 
 test('必要な環境変数がなければ起動時にエラー', () => {
   assert.throws(() => loadConfig({ MAIL_FROM: 'a@example.jp' }), /ORIGIN_VERIFY_VALUE/);
+  assert.throws(() => loadConfig({ ORIGIN_VERIFY_VALUE: 'x', MAIL_FROM: 'a@example.jp' }), /MAIL_ROUTES/);
 });

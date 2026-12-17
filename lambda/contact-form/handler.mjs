@@ -2,7 +2,7 @@
 // AWS の SDK には依存させず、メール送信の関数を外から受け取る（テストで偽物に差し替えるため）。
 
 import { timingSafeEqual } from 'node:crypto';
-import { validate } from './validate.mjs';
+import { validate, KIND_ROUTE_KEYS } from './validate.mjs';
 import { buildNotification, buildAutoReply } from './mail.mjs';
 
 export const MAX_BODY_BYTES = 16 * 1024;
@@ -11,11 +11,57 @@ export const MAX_BODY_BYTES = 16 * 1024;
 export const HONEYPOT_FIELD = 'website';
 
 /**
+ * 送り先の一覧で使えるキー。
+ * default: 一覧にないキーの種類の送り先（必須）。graduate: 新卒（種類はまだない。設計書 8 章）。
+ */
+export const ROUTE_KEYS = ['default', ...new Set(Object.values(KIND_ROUTE_KEYS)), 'graduate'];
+
+/**
+ * 送り先の一覧（JSON）を読む。誤りがあれば例外を投げる（起動時に気づけるように）。
+ * 例外のメッセージにアドレスは入れない。
+ * @param {string} json 例: {"default":["a@example.jp"],"recruit":["b@example.jp"]}
+ * @returns {Record<string, string[]>}
+ */
+export function parseMailRoutes(json) {
+  let routes;
+  try {
+    routes = JSON.parse(json);
+  } catch {
+    throw new Error('MAIL_ROUTES が JSON として読めません');
+  }
+  if (routes === null || typeof routes !== 'object' || Array.isArray(routes)) {
+    throw new Error('MAIL_ROUTES はキーごとのアドレスの一覧（オブジェクト）にしてください');
+  }
+  const unknown = Object.keys(routes).filter((k) => !ROUTE_KEYS.includes(k));
+  if (unknown.length > 0) {
+    throw new Error(`MAIL_ROUTES に知らないキーがあります: ${unknown.join(', ')}`);
+  }
+  if (!('default' in routes)) {
+    throw new Error('MAIL_ROUTES に default がありません');
+  }
+  for (const [key, list] of Object.entries(routes)) {
+    if (!Array.isArray(list) || list.length === 0 || !list.every((a) => typeof a === 'string' && a.includes('@'))) {
+      throw new Error(`MAIL_ROUTES の ${key} は、アドレスを1つ以上並べた一覧にしてください`);
+    }
+  }
+  return routes;
+}
+
+/**
+ * 種類から送り先を決める。一覧にないキーの種類は default に送る。
+ * @returns {{ route: string, to: string[] }}
+ */
+export function resolveRecipients(routes, kind) {
+  const key = KIND_ROUTE_KEYS[kind];
+  return key && routes[key] ? { route: key, to: routes[key] } : { route: 'default', to: routes.default };
+}
+
+/**
  * 環境変数から設定を読む。
  * @param {Record<string, string | undefined>} env
  */
 export function loadConfig(env) {
-  const required = ['ORIGIN_VERIFY_VALUE', 'MAIL_FROM', 'MAIL_TO'];
+  const required = ['ORIGIN_VERIFY_VALUE', 'MAIL_FROM', 'MAIL_ROUTES'];
   const missing = required.filter((k) => !env[k]);
   if (missing.length > 0) {
     throw new Error(`環境変数が設定されていません: ${missing.join(', ')}`);
@@ -23,7 +69,7 @@ export function loadConfig(env) {
   return {
     originVerifyValue: env.ORIGIN_VERIFY_VALUE,
     mailFrom: env.MAIL_FROM,
-    mailTo: env.MAIL_TO.split(',').map((s) => s.trim()).filter(Boolean),
+    mailRoutes: parseMailRoutes(env.MAIL_ROUTES),
     autoReplyEnabled: env.AUTO_REPLY_ENABLED === 'true',
     siteName: env.SITE_NAME || 'ホームページ',
   };
@@ -101,16 +147,17 @@ export function createHandler({ config, sendEmail, log = (e) => console.log(JSON
     // 会社への通知。失敗したら 502 を返し、やり直すかどうかは利用者に任せる。
     // ここで自動でやり直すと、実は届いていた場合に同じメールが2通届くため。
     const notification = buildNotification(value, { requestId, receivedAt });
+    const { route, to } = resolveRecipients(config.mailRoutes, value.kind);
     try {
       await sendEmail({
         from: config.mailFrom,
-        to: config.mailTo,
+        to,
         replyTo: value.email,
         subject: notification.subject,
         text: notification.text,
       });
     } catch (err) {
-      log({ requestId, result: 'send_failed', kind: value.kind, error: err?.name ?? 'Error' });
+      log({ requestId, result: 'send_failed', kind: value.kind, route, error: err?.name ?? 'Error' });
       return json(502, { message: 'send_failed' });
     }
 
@@ -127,7 +174,7 @@ export function createHandler({ config, sendEmail, log = (e) => console.log(JSON
       }
     }
 
-    log({ requestId, result: 'sent', kind: value.kind, autoReply });
+    log({ requestId, result: 'sent', kind: value.kind, route, autoReply });
     return json(200, { ok: true, requestId });
   };
 }

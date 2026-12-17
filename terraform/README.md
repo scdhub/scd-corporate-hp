@@ -31,13 +31,13 @@ terraform/
       aws sso login --profile scd-corporate-hp --no-browser
       ```
 - 環境変数 `TF_VAR_aws_account_id`（専用アカウントの 12 桁の ID。数字のみ、ハイフンや括弧は付けない）
-- 環境変数 `TF_VAR_contact_mail_to`（お問い合わせの受付アドレス。公開リポジトリに書かないため環境変数で渡す。JSON の配列の形で書く）
+- 環境変数 `TF_VAR_contact_mail_to`（お問い合わせの種類ごとの受付アドレスの一覧。公開リポジトリに書かないため環境変数で渡す。JSON のオブジェクトの形で書き、`default`（個別に指定しない種類の送り先）は必須。使えるキーは `modules/contact-form/variables.tf` の `mail_to` を参照）
 
 ```powershell
 # ユーザー環境変数として登録（初回のみ。登録後は VSCode をすべて閉じてから起動し直す）
-# 下の 123456789012 と info@example.co.jp は例。実際の値に置き換える
+# 下の 123456789012 と sales@example.co.jp・jobs@example.co.jp は例。実際の値に置き換える
 [Environment]::SetEnvironmentVariable("TF_VAR_aws_account_id", "123456789012", "User")
-[Environment]::SetEnvironmentVariable("TF_VAR_contact_mail_to", '["info@example.co.jp"]', "User")
+[Environment]::SetEnvironmentVariable("TF_VAR_contact_mail_to", '{"default":["sales@example.co.jp"],"recruit":["jobs@example.co.jp"]}', "User")
 
 $env:AWS_PROFILE = "scd-corporate-hp"
 
