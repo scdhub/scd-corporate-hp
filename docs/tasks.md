@@ -70,6 +70,7 @@
 - [x] Terraform モジュール `contact-form` を作り、static-site モジュールに `/api/*` の転送を追加する
 - [ ] ⏳ 受付アドレスを確認中（未決事項 1。2026-12-17 に問い合わせ）
 - [ ] 受付アドレスを環境変数 `TF_VAR_contact_mail_to` に設定する（決まるまでは plan 用の仮の値）
+- [ ] ⏳ 上長がコード（PR #3）を確認する（2026-12-17 作成。plan・apply 前）
 - [ ] AWS に SSO で再ログインして plan する
 - [x] 上長に残りの権限をまとめて依頼する（[docs/iam/README.md](iam/README.md) の A〜D: 01b の未付与分、問い合わせフォーム、監視、権限の境界 `scd-hp-workload-boundary` の作成）
   - [x] A（01b の未付与分）、C（監視）、D（権限の境界）は対応済み（2026-12-17）
