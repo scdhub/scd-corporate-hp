@@ -34,10 +34,11 @@
 | B | フォーム用ポリシー。Lambda 関数と実行ロールは本番の `scd-hp-prod-contact-form` に限定。SES の直接送信（`ses:SendEmail`）なし | 案は `scd-hp-*` の関数・ロール全般。`ses:SendEmail` は管理者の方の質問を受けて案からも外した |
 | C | 監視用ポリシー。CloudFront のログ配信は HP 用ディストリビューションに限定 | 案はログ配信の対象を `*` にしていた |
 | D | 権限の境界 `scd-hp-workload-boundary` を作成 | 案のとおり（中身はログの書き込み、東京リージョンでの SES 送信、`/scd-hp/*` のパラメータの読み取り） |
+| C の追加（2026-12-17、監視の実装後に依頼） | 許可セット `scd-hp-terraform-monitoring` に追加。① メトリクスフィルターの作成・削除（`logs:PutMetricFilter`、`logs:DeleteMetricFilter`）と ② 読み取り（`logs:DescribeMetricFilters`）は、本番の `/aws/lambda/scd-hp-prod-contact-form` に限定。③ ログ配信の設定へのタグ付け、④ `cloudwatch:SetAlarmState` | 依頼は `/aws/lambda/scd-hp-*` のロググループ全般。② は「対象を絞れない操作」として `*` で依頼したが、実際はロググループで絞れた（依頼の誤り） |
 
 あわせて、アカウント全体の S3 パブリックアクセスのブロックが有効になりました（下の「確認させてください」の 1）。
 
-**今後の注意:** B は名前が `scd-hp-prod-contact-form` の関数とロールに限られます。別の名前の Lambda やロール（stg 環境、監視用の Lambda など）を作る場合や、CloudFront Function を別の名前で作り直す場合は、事前に権限の追加を依頼する必要があります。
+**今後の注意:** B は名前が `scd-hp-prod-contact-form` の関数とロールに限られます。別の名前の Lambda やロール（stg 環境、監視用の Lambda など）を作る場合や、CloudFront Function を別の名前で作り直す場合は、事前に権限の追加を依頼する必要があります。メトリクスフィルターも同じく、本番のお問い合わせフォームのロググループ以外に作る場合は、事前に依頼が必要です。
 
 ## 今回まとめてお願いしたいこと
 

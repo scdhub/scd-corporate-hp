@@ -142,12 +142,12 @@ AWS の料金ページの単価で計算した見込み。成果物の「月額�
 
 大部分は依頼済みの C（監視用）の範囲で作れる。ただし C は案から絞り込んで付与されている（[docs/iam/README.md](../iam/README.md)）ため、apply で権限エラーが出た場合は、内容を添えて追加を依頼する。
 
-実装してみて、次の権限が C に入っていないことがわかった。apply の前に追加を依頼する。
+実装してみて、次の権限が C に入っていないことがわかったため、追加を依頼し、2026-12-17 に付与された（[docs/iam/README.md](../iam/README.md) の「実際に付与された内容」）。
 
-| 操作 | 対象 | 使う場面 |
+| 操作 | 対象（付与された範囲） | 使う場面 |
 |---|---|---|
-| `logs:PutMetricFilter`、`logs:DeleteMetricFilter` | `/aws/lambda/scd-hp-*` のロググループ | アラーム 1（送信失敗をログから数える） |
-| `logs:DescribeMetricFilters` | `*`（対象を絞れない操作） | 同上（Terraform が状態を読む） |
+| `logs:PutMetricFilter`、`logs:DeleteMetricFilter` | `/aws/lambda/scd-hp-prod-contact-form` のロググループ | アラーム 1（送信失敗をログから数える） |
+| `logs:DescribeMetricFilters` | 同上（依頼のときは「対象を絞れない操作」として `*` にしたが、実際はロググループで絞れた） | 同上（Terraform が状態を読む） |
 | `logs:TagResource`、`logs:UntagResource`、`logs:ListTagsForResource` | ログ配信の設定（`delivery-source:scd-hp-*`、`delivery-destination:scd-hp-*`、`delivery:*`） | CloudFront のアクセスログ。Terraform はすべてのリソースに Project などのタグを付けるため |
 | `cloudwatch:SetAlarmState` | `scd-hp-*` のアラーム | 動作確認で、アラームを試しに鳴らす |
 
