@@ -37,7 +37,7 @@
 | 項目 | 方針 |
 |---|---|
 | AWS アカウント | HP リニューアル専用のアカウントを使う。他の案件の環境とは分ける |
-| リージョン | 東京（ap-northeast-1）。CloudFront 用の SSL 証明書だけは us-east-1 |
+| リージョン | 東京（ap-northeast-1）。CloudFront 用の SSL 証明書と、CloudFront の監視（アラーム・通知・ログ配信の設定）だけは us-east-1 |
 | 構成の管理 | すべて Terraform のコードで作る。画面からの手作業での変更はしない |
 | 誤った適用の防止 | Terraform は、指定した専用アカウントの認証情報でなければ実行を拒否する |
 | 環境 | 本番（prod）のみ。検証環境（stg）を作るかは【未決 8】 |
@@ -56,8 +56,9 @@
                          │      └──（/api/*）──▶ API Gateway ──▶ Lambda ──▶ SES ──────────────┼──▶ 会社の受付アドレス
                          │                      （HTTP API）     （入力チェック）             │
                          │                                                                  │
-                         │  CloudWatch Logs / アラーム ──▶ SNS ──▶ 通知先（未着手）          │
-                         │  AWS Budgets（料金アラート）──▶ SNS                                │
+                         │  CloudWatch Logs / アラーム ──▶ SNS ──▶ 通知先のメール（未構築）  │
+                         │  AWS Budgets（料金アラート）──▶ 通知先のメール（直接）             │
+                         │  S3 scd-hp-logs-<ID>（CloudFront のアクセスログ）                  │
                          │                                                                  │
                          │  S3 scd-hp-tfstate-<ID>（Terraform の状態ファイル）                 │
                          └──────────────────────────────────────────────────────────────────┘
@@ -223,18 +224,48 @@ HP 側とサーバー側（Lambda）で同じ規則を使う。どちらも前�
 - ボット除けの隠し項目
 - Cloudflare Turnstile を使うかは【未決 3】。使う場合は、Lambda の入力チェックの後ろに確認処理を追加し、秘密鍵は SSM パラメータストア `/scd-hp/...` に置く
 
-## 8. ログ・監視・料金アラート【未着手】
+## 8. ログ・監視・料金アラート【未構築】
 
-| 対象 | 内容 |
+詳しい設計は [docs/design/monitoring.md](design/monitoring.md) を参照してください。
+
+- 障害（HP が表示されない、お問い合わせが送れない）と料金の異常に、利用者からの連絡より先に気づけるようにする。
+- 通知はメールだけ。夜間の呼び出しはしない。
+- ダッシュボード・WAF・X-Ray・CloudTrail の証跡は、費用に見合わないため作らない（AWS の操作の記録は、設定しなくても直近 90 日分をイベント履歴で見られる）。
+
+### 8.1 ログ
+
+| ログ | 保存先 | 保存期間 | 内容 |
+|---|---|---|---|
+| CloudFront のアクセスログ | S3 `scd-hp-logs-<アカウントID>`（東京）。標準ログ v2 で JSON 形式 | 365 日 | 日時、URL、応答の状態、閲覧者の IP アドレスなど |
+| API Gateway のアクセスログ | CloudWatch Logs `/aws/vendedlogs/scd-hp-prod-contact-form-api` | 90 日 | 日時、リクエスト ID、応答の状態、処理時間。入力内容と IP アドレスは含まない |
+| Lambda のログ | CloudWatch Logs `/aws/lambda/scd-hp-prod-contact-form` | 90 日 | 受付番号・種類・結果・送り先のキーだけ。個人情報（名前・メール・内容）と受付アドレスは出さない |
+
+### 8.2 アラーム
+
+| 名前（`scd-hp-prod-` の後ろ） | リージョン | 鳴る条件 | 気づきたいこと |
+|---|---|---|---|
+| `contact-send-failed` | 東京 | Lambda のログの送信失敗が 5 分間に 1 件以上 | SES で送れなかった |
+| `contact-lambda-errors` | 東京 | Lambda のエラーが 5 分間に 1 件以上 | 想定外のエラー、タイムアウト |
+| `contact-api-5xx` | 東京 | API Gateway の 5xx が 5 分間に 1 件以上 | Lambda を呼べないなど |
+| `contact-too-many` | 東京 | API へのリクエストが 1 時間に 20 件以上（仮） | いたずら・ボットによる大量の送信 |
+| `cloudfront-5xx` | us-east-1 | 5xx エラー率 5% 超えが 3 回（15 分）続く。リクエストが 5 分間に 20 件以上のときだけ | HP が表示されない |
+
+- データがない時間は正常として扱う。鳴ったときと元に戻ったときの両方を通知する。
+
+### 8.3 通知と料金アラート
+
+| 項目 | 内容 |
 |---|---|
-| CloudFront のアクセスログ | S3 `scd-hp-logs-<アカウントID>` に保存 |
-| Lambda のログ | CloudWatch Logs。保存期間 90 日【未構築】。個人情報（名前・メール・内容）は出さず、受付番号・種類・結果だけを出す |
-| API Gateway のログ | CloudWatch Logs（保存期間を設定する） |
-| アラーム | CloudFront の 5xx エラー率、Lambda のエラー |
-| 料金アラート | AWS Budgets。しきい値は【未決 5】（例: 月 $20） |
-| 通知 | SNS からメールで通知。通知先は【未決 5】 |
+| 通知 | SNS のトピック `scd-hp-prod-alerts`（東京と us-east-1 に1つずつ）からメールで通知する。apply の後、通知先が確認メールのリンクを押すと有効になる |
+| 通知先 | **【暫定】** 担当者2名の個人アドレス（2026-12-17 決定）。メーリングリストができたら差し替える。アドレスはリポジトリに書かず、環境変数 `TF_VAR_alert_emails` で渡す |
+| 料金アラート | AWS Budgets の予算 `scd-hp-prod-monthly`（アカウント全体、月 $10。2026-12-17 決定）。実際の料金が 80%・100% を超えたとき、月末の見込みが 100% を超えたときに、通知先へ直接メールする |
+| 監視の費用 | 月 $1 程度の見込み |
 
-アラームと通知は、構築後に試しに発生させて、届くことを確認する。
+### 8.4 apply の前に必要なこと
+
+- 監視の権限（C）に入っていない権限の追加を上長に依頼する（メトリクスフィルター、ログ配信のタグ、`cloudwatch:SetAlarmState`。設計書 11 章）。
+- お問い合わせフォーム（7章）の apply の後に行う。
+- アラームと料金アラートは、構築後に試しに発生させて、通知が届くことを確認する（設計書 12 章）。
 
 ## 9. ドメインと旧 URL【未着手】
 
@@ -274,7 +305,7 @@ terraform/
   modules/
     static-site/        S3 + CloudFront + OAC。API への転送は、API を渡したときだけ有効
     contact-form/       API Gateway + Lambda + IAM ロール + ロググループ + SES
-    monitoring/         ログ・監視・料金アラート（未着手）
+    monitoring/         ログ用バケット + CloudFront のログ配信 + アラーム + SNS + 予算（us-east-1 のプロバイダーも使う）
   envs/
     prod/               本番環境（上のモジュールを呼び出す）
 lambda/
@@ -288,7 +319,7 @@ site/                   HP のファイル
 | 状態ファイル | S3 `scd-hp-tfstate-<アカウントID>` に保存（暗号化、バージョニング、HTTPS 限定、削除防止）。同時実行は `use_lockfile` で防ぐ。bootstrap 自身の状態ファイルの置き場所は【未決 9】 |
 | リソース名 | すべて `scd-hp-` で始める（権限がこの名前で絞られているため） |
 | タグ | すべてのリソースに `Project`・`Environment`・`ManagedBy=Terraform` を付ける |
-| 環境ごとの値 | `terraform.tfvars`。アカウント ID と受付アドレスは環境変数（`TF_VAR_aws_account_id`、`TF_VAR_contact_mail_to`）で渡す |
+| 環境ごとの値 | `terraform.tfvars`。アカウント ID、受付アドレス、通知先は環境変数（`TF_VAR_aws_account_id`、`TF_VAR_contact_mail_to`、`TF_VAR_alert_emails`）で渡す |
 | 反映の手順 | plan → 上長のレビュー → apply |
 
 詳しい手順は [terraform/README.md](../terraform/README.md) を参照してください。
@@ -299,6 +330,7 @@ site/                   HP のファイル
 |---|---|
 | アカウント ID | 環境変数 `TF_VAR_aws_account_id` |
 | お問い合わせの受付アドレス | 環境変数 `TF_VAR_contact_mail_to` |
+| アラームと料金アラートの通知先 | 環境変数 `TF_VAR_alert_emails` |
 | `X-Origin-Verify` の値 | Terraform がランダムに生成し、CloudFront と Lambda の設定に入れる（状態ファイルにも記録される） |
 | Turnstile の秘密鍵（使う場合） | SSM パラメータストア `/scd-hp/...`（手で登録する） |
 | backend の設定（`backend.hcl`） | Git 管理外 |
@@ -321,7 +353,7 @@ aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"
 | 配信 | 6.3 の項目を、構成を変えるたびに確認する |
 | Lambda | 手元で `node --test`（入力チェックと処理の流れ。SES は偽物に差し替え） |
 | お問い合わせ（構築後） | 正しい入力でメールが届く／`Reply-To` が問い合わせた人／誤った入力で 400／API Gateway の URL に直接送ると 403／連続して送ると 429／HP で成功・入力誤り・送信失敗の表示 |
-| 監視（構築後） | アラームと料金アラートを試しに発生させ、通知が届く |
+| 監視（構築後） | アラームを試しに鳴らして、東京と us-east-1 の両方から通知が届く／元に戻ったときも通知される／アクセスログが S3 と CloudWatch Logs に残る／予算と通知先が登録されている（設計書 12 章） |
 | 切り替え後 | 独自ドメインでの表示、旧 URL からの転送 |
 
 ## 11. 未決事項
@@ -332,7 +364,7 @@ aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"
 | 2 | 問い合わせた人への自動返信メールは要るか（要る場合は SES の本番利用申請が必要） | 7 |
 | 3 | スパム対策に Cloudflare Turnstile（無料）を使ってよいか | 7 |
 | 4 | 送信元アドレス（例: `noreply@scd.co.jp`） | 7 |
-| 5 | アラームと料金アラートの通知先、料金アラートのしきい値 | 8 |
+| 5 | ~~アラームと料金アラートの通知先、料金アラートのしきい値~~ → 決定（2026-12-17。通知先は暫定で担当者2名、予算は月 $10。アドレスはリポジトリに書かない） | 8 |
 | 6 | 公開版のページ構成（1ファイル版か分割版か）、HP の中身と News & Topics を誰がどう更新するか | 5, 9, 10 |
 | 7 | ドメイン直下（`scd.co.jp`）へのアクセスを www に転送するか | 9 |
 | 8 | 検証環境（stg）を作るか | 3, 10 |
@@ -352,6 +384,7 @@ aws cloudfront create-invalidation --distribution-id <ID> --paths "/*"
 |---|---|
 | [docs/tasks.md](tasks.md) | やることリストと未決事項 |
 | [docs/design/contact-form.md](design/contact-form.md) | お問い合わせフォームの設計 |
+| [docs/design/monitoring.md](design/monitoring.md) | ログ・監視・料金アラートの設計 |
 | [terraform/README.md](../terraform/README.md) | Terraform の実行手順 |
 | [docs/iam/README.md](iam/README.md) | 作業用の権限と、依頼の内容 |
 | [docs/review/2026-12-16-prod-static-site-apply.md](review/2026-12-16-prod-static-site-apply.md) | 配信基盤の apply の確認資料 |

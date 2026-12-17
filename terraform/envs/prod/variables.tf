@@ -92,6 +92,41 @@ variable "contact_site_name" {
   type        = string
 }
 
+# ------------------------------------------------------------
+# ログ・監視・料金アラート
+# ------------------------------------------------------------
+variable "monitoring_enabled" {
+  description = "ログ・監視・料金アラートを作るか"
+  type        = bool
+  default     = true
+}
+
+variable "alert_emails" {
+  description = <<-EOT
+    アラームと料金アラートの通知先のメールアドレス。公開リポジトリに書かないため、環境変数で渡す。
+    【暫定】今は担当者2名の個人アドレス。メーリングリストができたら差し替える（docs/design/monitoring.md の 5章）。
+    例（PowerShell）: [Environment]::SetEnvironmentVariable("TF_VAR_alert_emails", '["ops@example.co.jp"]', "User")
+  EOT
+  type        = list(string)
+  sensitive   = true
+  default     = []
+}
+
+variable "monthly_budget_usd" {
+  description = "料金アラートの月額の予算（米ドル）"
+  type        = number
+}
+
+variable "cloudfront_log_retention_days" {
+  description = "CloudFront のアクセスログの保存期間（日）"
+  type        = number
+}
+
+variable "contact_requests_per_hour_threshold" {
+  description = "お問い合わせの API へのリクエストが、1時間にこの件数以上になったら通知する"
+  type        = number
+}
+
 variable "workload_permissions_boundary_name" {
   description = "Lambda 実行用ロールに付ける権限の境界ポリシーの名前（管理者が作成したもの）"
   type        = string

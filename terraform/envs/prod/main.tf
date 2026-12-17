@@ -42,3 +42,30 @@ module "contact_form" {
   auto_reply_enabled             = var.contact_auto_reply_enabled
   site_name                      = var.contact_site_name
 }
+
+module "monitoring" {
+  source = "../../modules/monitoring"
+  count  = var.monitoring_enabled ? 1 : 0
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  name_prefix        = local.name_prefix
+  alert_emails       = var.alert_emails
+  monthly_budget_usd = var.monthly_budget_usd
+
+  cloudfront_distribution_id    = module.static_site.distribution_id
+  cloudfront_distribution_arn   = module.static_site.distribution_arn
+  log_bucket_name               = "${var.resource_prefix}-logs-${local.account_id}"
+  cloudfront_log_retention_days = var.cloudfront_log_retention_days
+
+  contact_form = var.contact_form_enabled ? {
+    function_name  = local.contact_form.function_name
+    log_group_name = local.contact_form.log_group_name
+    api_id         = local.contact_form.api_id
+    api_stage      = local.contact_form.api_stage
+  } : null
+  contact_requests_per_hour_threshold = var.contact_requests_per_hour_threshold
+}
