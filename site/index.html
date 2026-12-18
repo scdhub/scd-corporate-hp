@@ -695,13 +695,6 @@ document.querySelectorAll('form.fields').forEach(form=>{
 
  sendButton.onclick=async()=>{
   if(pendingSubmission)return;
-  // 新卒の受付は Lambda が新卒区分と学校情報に対応してから開始する。
-  if(form.elements.kind.value==='新卒・第二新卒者採用'){
-   submitError.textContent='新卒・第二新卒の応募は、現在このフォームから送信できません。';
-   submitError.hidden=false;
-   submitError.focus();
-   return;
-  }
   submitError.hidden=true;
   const request=new AbortController();
   pendingSubmission=request;
