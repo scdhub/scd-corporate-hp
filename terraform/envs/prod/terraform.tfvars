@@ -8,9 +8,10 @@ resource_prefix = "scd-hp"
 
 aws_region = "ap-northeast-1"
 
-# 独自ドメインへの切り替え時に設定する（それまでは *.cloudfront.net で配信）
-# site_aliases             = ["www.scd.co.jp"]
-# site_acm_certificate_arn = "arn:aws:acm:us-east-1:<account-id>:certificate/<id>"
+# 独自ドメイン（2026-12-23 に切り替え）。ドメイン直下（scd.co.jp、scd.jp）は DNS の管理会社が対応していないため使わない
+site_aliases = ["www.scd.co.jp", "www.scd.jp"]
+# 証明書（us-east-1。scd.jp、www.scd.jp、scd.co.jp、www.scd.co.jp を含む）の ID。ARN は main.tf で組み立てる
+site_acm_certificate_id = "9aa7c730-668c-4745-bd30-113443105c41"
 
 # お問い合わせフォーム
 # 受付アドレス（contact_mail_to）はここに書かず、環境変数 TF_VAR_contact_mail_to で渡す
