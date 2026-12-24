@@ -7,6 +7,10 @@ locals {
   # 例: scd-hp-web-123456789012（IAM 権限はこの名前で許可されている）
   site_bucket_name = "${var.resource_prefix}-web-${local.account_id}"
 
+  # 独自ドメイン用の証明書（CloudFront で使うため us-east-1）。
+  # ARN にはアカウント ID が入り、公開リポジトリには書けないため、tfvars には証明書の ID だけを書いてここで組み立てる
+  site_acm_certificate_arn = var.site_acm_certificate_id == null ? null : "arn:aws:acm:us-east-1:${local.account_id}:certificate/${var.site_acm_certificate_id}"
+
   contact_form = var.contact_form_enabled ? module.contact_form[0] : null
 }
 
@@ -16,7 +20,7 @@ module "static_site" {
   name_prefix         = local.name_prefix
   bucket_name         = local.site_bucket_name
   aliases             = var.site_aliases
-  acm_certificate_arn = var.site_acm_certificate_arn
+  acm_certificate_arn = local.site_acm_certificate_arn
 
   # /api/* をお問い合わせフォームの API に転送する
   api_origin = var.contact_form_enabled ? {

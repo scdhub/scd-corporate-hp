@@ -41,10 +41,15 @@ variable "site_aliases" {
   default     = []
 }
 
-variable "site_acm_certificate_arn" {
-  description = "独自ドメイン用 ACM 証明書の ARN（us-east-1）。site_aliases を指定する場合に必要"
+variable "site_acm_certificate_id" {
+  description = "独自ドメイン用 ACM 証明書（us-east-1）の ID。ARN の末尾の certificate/ の後ろの部分。site_aliases を指定する場合に必要。ARN は main.tf でアカウント ID と組み合わせて作る"
   type        = string
   default     = null
+
+  validation {
+    condition     = var.site_acm_certificate_id == null || can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.site_acm_certificate_id))
+    error_message = "site_acm_certificate_id には ARN ではなく、末尾の証明書 ID（例: 01234567-89ab-cdef-0123-456789abcdef）を指定してください。"
+  }
 }
 
 # ------------------------------------------------------------
